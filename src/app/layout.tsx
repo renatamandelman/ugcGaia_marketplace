@@ -35,9 +35,13 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
 
   let unreadMessages = 0;
   let unreadNotifications = 0;
+  let isAdmin = false;
+  let adminOnly = false;
+  let unreadSupport = 0;
+  let suspension: { reason: string | null } | null = null;
 
   if (user) {
-    const [messagesResult, activityResult] = await Promise.all([
+    const [messagesResult, activityResult, statusResult, roleResult, supportResult] = await Promise.all([
       supabase
         .from("notifications")
         .select("id", { count: "exact", head: true })
@@ -50,10 +54,27 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         .eq("user_id", user.id)
         .neq("type", "message_received")
         .is("read_at", null),
+      supabase.rpc("my_account_status").maybeSingle<{
+        is_admin: boolean;
+        suspended_at: string | null;
+        suspension_reason: string | null;
+      }>(),
+      supabase.from("profiles").select("role").eq("id", user.id).maybeSingle(),
+      supabase
+        .from("support_tickets")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id)
+        .eq("user_unread", true),
     ]);
 
     unreadMessages = messagesResult.count ?? 0;
     unreadNotifications = activityResult.count ?? 0;
+    isAdmin = statusResult.data?.is_admin === true;
+    adminOnly = isAdmin && roleResult.data?.role === "admin";
+    unreadSupport = supportResult.count ?? 0;
+    if (statusResult.data?.suspended_at) {
+      suspension = { reason: statusResult.data.suspension_reason };
+    }
   }
 
   return (
@@ -67,7 +88,18 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           user={user}
           unreadMessages={unreadMessages}
           unreadNotifications={unreadNotifications}
+          isAdmin={isAdmin}
+          adminOnly={adminOnly}
+          unreadSupport={unreadSupport}
         />
+        {suspension ? (
+          <div className="border-b border-red-200 bg-red-50 px-5 py-3 text-center text-sm text-red-800">
+            <strong>Tu cuenta está suspendida.</strong>{" "}
+            {suspension.reason ? `Motivo: ${suspension.reason}. ` : ""}
+            No podés publicar, postularte ni enviar mensajes mientras dure la
+            suspensión.
+          </div>
+        ) : null}
         <main className="flex-1">{children}</main>
         <Footer />
       </body>

@@ -1,4 +1,4 @@
-export type UserRole = "creator" | "brand";
+export type UserRole = "creator" | "brand" | "admin";
 
 export interface Profile {
   id: string;
@@ -19,6 +19,11 @@ export interface Profile {
   plan?: "free" | "premium" | null;
   premium_until?: string | null;
   base_rate?: number | null;
+  email_notifications?: boolean | null;
+  premium_subscription_id?: string | null;
+  premium_cancel_at?: string | null;
+  suspended_at?: string | null;
+  suspension_reason?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -38,6 +43,8 @@ export interface CampaignRow {
   status: CampaignStatus;
   tags?: string[] | null;
   image_url?: string | null;
+  hidden_at?: string | null;
+  moderation_note?: string | null;
   created_at: string;
 }
 
@@ -71,15 +78,34 @@ export interface MessageRow {
 }
 
 export type NotificationType =
+  | "new_brief_match"
+  | "brief_available"
   | "application_received"
   | "application_accepted"
   | "application_rejected"
-  | "message_received"
-  | "brief_available"
   | "deliverable_submitted"
-  | "deliverable_approved"
   | "changes_requested"
-  | "collaboration_cancelled";
+  | "deliverable_approved"
+  | "collaboration_cancelled"
+  | "payment_released"
+  | "campaign_funded"
+  | "card_refund"
+  | "withdrawal_requested"
+  | "withdrawal_paid"
+  | "premium_activated"
+  | "premium_renewed"
+  | "premium_payment_failed"
+  | "premium_cancelled"
+  | "dispute_opened"
+  | "dispute_resolved"
+  | "account_suspended"
+  | "account_restored"
+  | "campaign_moderated"
+  | "support_ticket"
+  | "support_reply"
+  | "message_received";
+
+export type EmailStatus = "pending" | "sending" | "sent" | "skipped" | "failed";
 
 export interface NotificationRow {
   id: string;
@@ -90,6 +116,10 @@ export interface NotificationRow {
   link: string | null;
   read_at: string | null;
   created_at: string;
+  email_status?: EmailStatus;
+  email_attempts?: number;
+  email_error?: string | null;
+  emailed_at?: string | null;
 }
 
 export type CollaborationStatus =
@@ -158,7 +188,8 @@ export type WalletTransactionKind =
   | "refund"
   | "deposit"
   | "premium"
-  | "withdrawal";
+  | "withdrawal"
+  | "campaign_transfer";
 
 export type WithdrawalMethod = "cbu" | "alias";
 export type WithdrawalStatus = "pending" | "paid" | "cancelled";
@@ -183,7 +214,7 @@ export interface WalletTransactionRow {
   created_at: string;
 }
 
-export type PaymentKind = "wallet_topup" | "premium";
+export type PaymentKind = "wallet_topup" | "premium" | "campaign_funding";
 export type StripePaymentStatus = "pending" | "paid" | "failed" | "expired";
 
 export interface PaymentRow {
@@ -197,6 +228,67 @@ export interface PaymentRow {
   status: StripePaymentStatus;
   created_at: string;
   paid_at: string | null;
+  campaign_id?: string | null;
+  stripe_payment_intent?: string | null;
+  stripe_invoice_id?: string | null;
+  refunded_amount?: number;
+  description?: string | null;
+}
+
+/** Cuenta corriente de una campaña (supabase/campaign-accounts.sql). */
+export interface CampaignAccountRow {
+  campaign_id: string;
+  brand_id: string;
+  available: number;
+  held: number;
+  deposited: number;
+  released: number;
+  refunded_out: number;
+  updated_at: string;
+}
+
+export type CampaignTransactionKind =
+  | "deposit"
+  | "hold"
+  | "release"
+  | "refund"
+  | "transfer_in"
+  | "transfer_out"
+  | "card_refund"
+  | "adjustment"
+  | "migration";
+
+export interface CampaignTransactionRow {
+  id: string;
+  campaign_id: string;
+  brand_id: string;
+  collaboration_id: string | null;
+  payment_id: string | null;
+  kind: CampaignTransactionKind;
+  amount: number;
+  available_delta: number;
+  held_delta: number;
+  available_after: number;
+  held_after: number;
+  description: string | null;
+  external_ref: string | null;
+  created_at: string;
+}
+
+export type DisputeStatus = "open" | "resolved";
+export type DisputeResolution = "release" | "refund";
+
+export interface DisputeRow {
+  id: string;
+  collaboration_id: string;
+  opened_by: string;
+  reason: string;
+  status: DisputeStatus;
+  resolution: DisputeResolution | null;
+  admin_note: string | null;
+  resolved_by: string | null;
+  created_at: string;
+  resolved_at: string | null;
 }
 
 export type PortfolioPlatform = "tiktok" | "instagram" | "youtube" | "other";
@@ -213,4 +305,36 @@ export interface PortfolioItem {
   thumbnail_url?: string | null;
   created_at: string;
   updated_at: string;
+}
+export type SupportCategory =
+  | "general"
+  | "payments"
+  | "collaboration"
+  | "campaign"
+  | "account"
+  | "bug";
+export type SupportStatus = "open" | "answered" | "closed";
+
+export interface SupportTicketRow {
+  id: string;
+  user_id: string;
+  subject: string;
+  category: SupportCategory;
+  collaboration_id: string | null;
+  campaign_id: string | null;
+  status: SupportStatus;
+  user_unread: boolean;
+  admin_unread: boolean;
+  created_at: string;
+  updated_at: string;
+  last_message_at: string;
+}
+
+export interface SupportMessageRow {
+  id: string;
+  ticket_id: string;
+  sender_id: string | null;
+  from_admin: boolean;
+  body: string;
+  created_at: string;
 }

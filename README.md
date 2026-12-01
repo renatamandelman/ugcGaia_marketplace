@@ -43,8 +43,30 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 STRIPE_SECRET_KEY=sk_test_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 
+# Mails (resend.com → API Keys). Sin esto los avisos quedan solo in-app.
+RESEND_API_KEY=re_...
+EMAIL_FROM="GaiaUGC <avisos@tu-dominio.com>"  # opcional; sin dominio verificado usa onboarding@resend.dev
+CRON_SECRET=                    # protege /api/cron/emails (reintentos de mails)
+
 # Solo para `npm run db:migrate` y `npm run seed`
 DB_PASSWORD=
+```
+
+> Sin dominio propio verificado en Resend, `onboarding@resend.dev` solo puede
+> mandar mails **a la dirección con la que creaste la cuenta de Resend**.
+> Para mandarle a cualquier usuario, verificá un dominio en Resend y ponelo en
+> `EMAIL_FROM`.
+
+### Superadmin
+
+El panel está en `/admin` y solo existe para las cuentas de la tabla
+`public.admins` (para el resto devuelve 404). Para darte acceso, en Supabase →
+SQL Editor:
+
+```sql
+insert into public.admins (user_id)
+select id from auth.users where email = 'tu-mail@ejemplo.com'
+on conflict do nothing;
 ```
 
 ### Base de datos
@@ -68,20 +90,29 @@ Ese comando imprime el `whsec_...` que va en `STRIPE_WEBHOOK_SECRET`.
 
 ## Flujo transaccional (lo importante)
 
+Cada campaña tiene su **propia cuenta corriente** (`campaign_accounts` +
+libro de movimientos `campaign_transactions`). La marca no tiene un saldo
+único: carga plata en la campaña y de ahí se paga a sus creadores.
+
 ```
-Marca carga saldo          Stripe Checkout (test)         Wallet
-──────────────►   ─────────────────────────►   ──────────────►
-                webhook / sync → RPC                  deposit
+Marca carga saldo en la campaña   Stripe Checkout (test)      Cuenta de la campaña
+───────────────────────────►   ─────────────────────►   ───────────────────►
+                     webhook / sync → process_campaign_funding   deposit  (available +)
 
 Marca acepta postulación              Escrow
-──────────────────────►   wallets.balance -= monto
-                          wallet_transactions.kind = 'hold'
+──────────────────────►   campaign_transactions.kind = 'hold'  (available −, held +)
                           collaborations.payment_status = 'held'
 
 Marca aprueba entrega                 Liberación
-────────────────────►   creator_amount = monto − 6% comisión
-                        wallet_transactions.kind = 'release'
+────────────────────►   campaign 'release' (held −)
+                        creador: wallet += monto − 6% comisión
                         collaborations.payment_status = 'released'
+
+Marca cancela / disputa resuelta a favor de la marca
+────────────────────►   campaign 'refund' (held −, available +)
+
+Saldo que sobra       → 'transfer_out/in' a otra campaña, o
+                        'card_refund' (Stripe refund a la tarjeta)
 
 Creador pide retiro                   Retiro (simulado)
 ───────────────────►   wallets.balance -= monto
@@ -96,14 +127,16 @@ desde el balance de la plataforma. Modelamos la máquina de estados
 (`pending` → `paid` / `cancelled`) para que el flujo quede completo y auditable:
 cancelar un retiro pendiente devuelve el saldo como `refund`.
 
-**El estado final en esta demo es `pending` o `cancelled`: nada escribe `paid`.**
-Ese paso lo daría el worker de payout contra Stripe Connect, que no está
-implementado. Es una decisión explícita, no un olvido: preferimos un flujo
-incompleto pero honesto antes que simular una acreditación bancaria que no existe.
+**El paso a `paid` lo hace un admin a mano** desde `/admin/withdrawals`,
+después de transferir al CBU/alias desde la cuenta de Gaia. Al marcarlo, el
+creador recibe el aviso de cobro por notificación y mail. Automatizarlo es
+el siguiente paso (worker de payout contra Stripe Connect).
 
 **Garantías de seguridad:**
 
-- Los RPC que mueven plata (`process_wallet_topup`, `activate_premium`, `deactivate_premium`) están revocados de `PUBLIC`, `anon` y `authenticated`: **solo los puede ejecutar `service_role`**, o sea el servidor.
+- Los RPC que mueven plata (`process_campaign_funding`, `card_refund_*`, `activate_premium`, `renew_premium`, `deactivate_premium`, `admin_resolve_dispute`) están revocados de `PUBLIC`, `anon` y `authenticated`: **solo los puede ejecutar `service_role`**, o sea el servidor.
+- Todo movimiento de una campaña pasa por `campaign_entry`, que bloquea la cuenta con `FOR UPDATE` y rechaza cualquier saldo negativo (`check (available >= 0)`).
+- `plan`, `premium_until`, `role` y la suspensión **no se pueden editar desde el navegador** aunque la policy de `profiles` deje actualizar el propio perfil: un trigger (`protect_profile_columns`) las restaura si el que escribe es `authenticated`.
 - `request_withdrawal` y `cancel_withdrawal` sí los llama el usuario, pero usan `auth.uid()` adentro con `security definer`, y están revocados de `PUBLIC` y `anon`: **un visitante sin sesión recibe `permission denied`**. El descuento se hace con `SELECT ... FOR UPDATE`, así que dos submits simultáneos no pueden dejar el saldo en negativo.
 - Son **idempotentes** por `stripe_session_id`: si Stripe reintenta el webhook, no se acredita dos veces.
 - El webhook valida la firma con `STRIPE_WEBHOOK_SECRET` y corre en runtime Node.

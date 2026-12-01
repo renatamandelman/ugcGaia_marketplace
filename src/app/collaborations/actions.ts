@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { queueEmailDispatch } from "@/lib/email/dispatch";
 
 export interface CollaborationActionState {
   error?: string;
@@ -9,6 +10,7 @@ export interface CollaborationActionState {
 }
 
 function revalidateCollaboration(id: string) {
+  queueEmailDispatch();
   revalidatePath("/collaborations");
   revalidatePath(`/collaborations/${id}`);
   revalidatePath("/dashboard");
@@ -97,5 +99,37 @@ export async function cancelCollaboration(
   if (error) return { error: error.message };
 
   revalidateCollaboration(collaborationId);
-  return { success: "Colaboración cancelada y pago devuelto." };
+  return {
+    success: "Colaboración cancelada. El pago volvió a la cuenta de la campaña.",
+  };
+}
+
+/**
+ * Marca o creador abren una disputa: el pago queda congelado (no se puede
+ * aprobar ni cancelar) hasta que un admin la resuelva.
+ */
+export async function openDispute(
+  collaborationId: string,
+  reason: string
+): Promise<CollaborationActionState> {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { error: "No autorizado" };
+
+  const { error } = await supabase.rpc("open_dispute", {
+    p_collaboration_id: collaborationId,
+    p_reason: reason,
+  });
+
+  if (error) return { error: error.message };
+
+  revalidateCollaboration(collaborationId);
+  return {
+    success:
+      "Abrimos la disputa. El pago queda congelado y el equipo de Gaia te va a contactar.",
+  };
 }

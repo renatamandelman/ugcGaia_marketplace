@@ -21,6 +21,8 @@ export default async function ProfilePage() {
     .eq("id", user.id)
     .single();
 
+  if (profile?.role === "admin") redirect("/admin");
+
   const isBrand = profile?.role === "brand";
 
   return (

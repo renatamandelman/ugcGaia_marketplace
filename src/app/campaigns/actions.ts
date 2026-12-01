@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { parseTags } from "@/lib/tags";
 import { parseDeadlineInput } from "@/lib/format";
+import { queueEmailDispatch } from "@/lib/email/dispatch";
 
 export async function applyToCampaign(campaignId: string) {
   const supabase = await createClient();
@@ -56,6 +57,7 @@ export async function applyToCampaign(campaignId: string) {
     return { error: error.message };
   }
 
+  queueEmailDispatch();
   revalidatePath(`/campaigns/${campaignId}`);
   return { success: true };
 }
@@ -134,6 +136,7 @@ export async function createCampaign(
     return { error: error.message };
   }
 
+  queueEmailDispatch();
   revalidatePath("/");
   revalidatePath("/campaigns");
   redirect("/campaigns");
@@ -233,6 +236,22 @@ export async function deleteCampaign(
   const owner = await requireCampaignOwner(campaignId);
   if (owner.error) return { error: owner.error };
   const supabase = owner.supabase;
+
+  // Borrar la campaña borra su cuenta corriente: no puede quedar plata adentro.
+  const { data: account } = await supabase
+    .from("campaign_accounts")
+    .select("available, held")
+    .eq("campaign_id", campaignId)
+    .maybeSingle();
+
+  if (account && (Number(account.available) > 0 || Number(account.held) > 0)) {
+    return {
+      error:
+        Number(account.held) > 0
+          ? "La campaña tiene pagos retenidos en colaboraciones en curso. Cerralas antes de eliminarla."
+          : "La campaña todavía tiene saldo. Movelo a otra campaña o reembolsalo a tu tarjeta desde el estado de cuenta.",
+    };
+  }
 
   const { error } = await supabase
     .from("campaigns")

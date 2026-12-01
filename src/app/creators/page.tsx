@@ -51,6 +51,7 @@ export default async function CreatorsPage({
     .from("profiles")
     .select(PROFILE_COLUMNS)
     .eq("role", "creator")
+    .is("suspended_at", null) // cuentas suspendidas por moderación no se listan
     .order("created_at", { ascending: false });
 
   // @> containment = TODOS los tags seleccionados (AND), usa profiles_tags_gin_idx

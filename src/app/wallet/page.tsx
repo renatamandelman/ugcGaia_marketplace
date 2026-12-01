@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { TopUpForm } from "@/components/wallet/topup-form";
+import { BrandPayments } from "@/components/wallet/brand-payments";
 import { WithdrawForm } from "@/components/wallet/withdraw-form";
 import { cancelWithdrawal } from "@/app/wallet/actions";
 import { ButtonLink } from "@/components/ui/button";
@@ -21,7 +21,7 @@ import type {
 export const metadata: Metadata = {
   title: "Wallet",
   description:
-    "Gestioná tu saldo: recargas con tarjeta (Stripe, modo prueba) y retiros de lo que cobrás como creador.",
+    "Creadores: lo que cobrás y tus retiros. Marcas: la cuenta corriente de cada campaña y tus pagos.",
 };
 
 const kindLabel: Record<WalletTransactionKind, string> = {
@@ -31,6 +31,7 @@ const kindLabel: Record<WalletTransactionKind, string> = {
   refund: "Devolución",
   premium: "Suscripción Premium",
   withdrawal: "Retiro solicitado",
+  campaign_transfer: "Pasado a una campaña",
 };
 
 const kindTone: Record<WalletTransactionKind, string> = {
@@ -40,6 +41,7 @@ const kindTone: Record<WalletTransactionKind, string> = {
   refund: "text-brand",
   premium: "text-clay",
   withdrawal: "text-clay",
+  campaign_transfer: "text-clay",
 };
 
 const withdrawalStatusLabel: Record<WithdrawalStatus, string> = {
@@ -99,6 +101,17 @@ export default async function WalletPage({
     }
   }
 
+  const { data: roleRow } = await supabase
+    .from("profiles")
+    .select("role, plan, premium_until")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  // Las marcas ya no tienen un saldo único: cada campaña tiene su cuenta.
+  if (roleRow?.role === "brand") {
+    return <BrandPayments userId={user.id} premium={isPremium(roleRow)} />;
+  }
+
   const [
     { data: profile },
     { data: wallet },
@@ -138,7 +151,6 @@ export default async function WalletPage({
   }[];
   const premium = isPremium(profile);
   const isCreator = profile?.role === "creator";
-  const isBrand = profile?.role === "brand";
   const withdrawals = (withdrawalRows ?? []) as WithdrawalRow[];
 
   return (
@@ -307,26 +319,16 @@ export default async function WalletPage({
               )}
 
               <p className="mt-2.5 text-[11px] leading-4 text-taupe">
-                En esta demo la solicitud queda en <strong>Pendiente</strong>: el
-                paso a “Acreditado” lo haría el proceso de payout con Stripe
-                Connect.
+                El retiro queda <strong>Pendiente</strong> hasta que el equipo de
+                Gaia hace la transferencia. Cuando pasa a “Acreditado” te avisamos
+                por notificación y por mail.
               </p>
             </div>
           ) : null}
         </section>
 
-        {/* Recarga (solo marcas) y retiro (solo creadores) */}
+        {/* Retiro (solo creadores; las marcas ven BrandPayments) */}
         <section className="order-1 lg:order-2">
-          {isBrand ? (
-            <div className="rounded-3xl border border-bone bg-white p-6 shadow-sm">
-              <h2 className="text-lg font-bold text-ink">Cargar saldo</h2>
-              <p className="mt-1 mb-5 text-xs text-taupe">
-                Pago único. Stripe Checkout en modo prueba.
-              </p>
-              <TopUpForm />
-            </div>
-          ) : null}
-
           {isCreator ? (
             <div className="rounded-3xl border border-bone bg-white p-6 shadow-sm">
               <h2 className="text-lg font-bold text-ink">Retirar saldo</h2>
@@ -338,9 +340,9 @@ export default async function WalletPage({
           ) : null}
 
           <div className="mt-4 rounded-2xl bg-paper-deep p-4 text-xs leading-5 text-taupe">
-            {isCreator
-              ? "El dinero entra a tu wallet cuando la marca aprueba la entrega. Gaia retiene el pago en custodia hasta ese momento (comisión de plataforma: 6%)."
-              : "El dinero queda en tu wallet. Cuando aceptás una postulación, Gaia lo retiene en custodia y lo libera al creador cuando aprobás la entrega (comisión de plataforma: 6%)."}
+            El dinero entra a tu wallet cuando la marca aprueba la entrega. Gaia
+            retiene el pago en custodia hasta ese momento (comisión de
+            plataforma: 6%).
           </div>
         </section>
       </div>

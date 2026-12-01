@@ -32,6 +32,7 @@ export default async function DashboardPage() {
 
   // Si es marca, redirigir al profile de marca
   if (profile?.role === "brand") redirect("/profile");
+  if (profile?.role === "admin") redirect("/admin");
 
   const collaborations = await fetchCollaborations(supabase, user.id);
   const activeCollaborations = collaborations.filter(

@@ -34,6 +34,7 @@ const kindLabel: Record<WalletTransactionKind, string> = {
   refund: "Devolución",
   premium: "Suscripción Premium",
   withdrawal: "Retiro solicitado",
+  campaign_transfer: "Pasado a una campaña",
 };
 
 export function CreatorSidebar({

@@ -54,6 +54,11 @@ const FILES = [
   { file: "payments-stripe.sql", label: "Pagos con Stripe (test) + plan premium" },
   { file: "withdrawals.sql", label: "Retiro de saldo del creador (simulado)" },
   { file: "campaign-images.sql", label: "Imagen opcional en campañas" },
+  { file: "notifications-email.sql", label: "Notificaciones por etapa + cola de mails" },
+  { file: "campaign-accounts.sql", label: "Cuenta corriente por campaña + pagos por campaña" },
+  { file: "admin.sql", label: "Superadmin: moderación y disputas" },
+  { file: "admin-role.sql", label: "Rol admin para cuentas exclusivas" },
+  { file: "support.sql", label: "Soporte: tickets usuario ↔ admin" },
 ];
 
 // Códigos de error de Postgres que significan "ya existe" → no es fatal

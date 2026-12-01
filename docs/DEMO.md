@@ -36,22 +36,25 @@ liberación de pago**, y el cobro real en modo test (recarga + premium).
 - Como creador: `/profile/settings` → subir una pieza al portfolio
   (se guarda en Supabase Storage).
 
-## 4. Recarga de saldo con Stripe (1 min 30 s) ← **lo que pedía la consigna**
+## 4. Cargar saldo en la campaña con Stripe (1 min 30 s) ← **lo que pedía la consigna**
 
-- Como marca: desde el panel, botón **“Cargar saldo”** → `/wallet` → “Cargar saldo” → USD 25.
+- Como marca: en el panel, cada campaña muestra su saldo. Click en
+  **“Estado de cuenta”** → “Cargar saldo” → elegir “1 creador”.
 - Paga con `4242 4242 4242 4242`.
-- Vuelve a `/wallet`: **saldo acreditado** y movimiento “Recarga con tarjeta”.
+- Vuelve al estado de cuenta: **saldo disponible** y movimiento “Carga de saldo”
+  con el saldo resultante.
 
-> “El saldo no sale de un script: entra por la API de Stripe en modo test.
-> El webhook acredita con un RPC **idempotente**; si Stripe reintenta el evento,
-> no duplica el saldo.”
+> “Cada campaña tiene su propia cuenta corriente: lo que cargás en un brief
+> solo paga colaboraciones de ese brief. El webhook acredita con un RPC
+> **idempotente**; si Stripe reintenta el evento, no duplica el saldo.”
 
 - Refrescar la página para demostrar la idempotencia.
 
 ## 5. Escrow: aceptar y liberar (1 min 30 s)
 
 - Como marca: abrir el brief y aceptar la postulación de Malena.
-- Mostrar: saldo descontado + estado **Retenido**.
+- Mostrar en el estado de cuenta: “Retenido en escrow” (sale de *disponible*
+  y pasa a *retenido*).
 - Como creador: subir la entrega.
 - Como marca: aprobar la entrega → **pago liberado**.
 - Mostrar el detalle de la colaboración: monto, comisión 6 %, historial de
@@ -70,9 +73,9 @@ liberación de pago**, y el cobro real en modo test (recarga + premium).
 > banco requiere Stripe Connect con onboarding y KYC, que es la evolución natural
 > de este módulo.”
 
-⚠️ Si preguntan por qué queda **Pendiente**: nada escribe `paid` en esta demo a
-propósito. Ese estado lo daría el worker de payout contra Stripe Connect. No
-digas que “se acredita solo”: es un flujo modelado hasta donde el riel existe.
+⚠️ Si preguntan por qué queda **Pendiente**: el pago real del retiro lo hace
+un admin (transferencia manual) y lo marca en `/admin/withdrawals`; recién ahí
+pasa a **Acreditado** y le llega el mail de cobro al creador.
 
 ## 6. Premium (1 min)
 
@@ -82,6 +85,16 @@ digas que “se acredita solo”: es un flujo modelado hasta donde el riel exist
 
 > “Suscripción recurrente real (Stripe `mode: subscription`). El beneficio es
 > visible en producto, no una etiqueta: prioridad en el feed.”
+
+## 6 bis. Superadmin y disputas (1 min, opcional)
+
+- Como creador, en una colaboración en curso: **“Abrir una disputa”** con el
+  motivo. El pago queda congelado (la marca ya no puede aprobar ni cancelar).
+- Como admin: `/admin/disputes` muestra el motivo, la última entrega y los
+  últimos mensajes del chat. Resolver “Liberar pago al creador”.
+- A las dos partes les llega la notificación y el mail con la nota del admin.
+- `/admin/users`: suspender una cuenta con motivo; `/admin/campaigns`: ocultar
+  una campaña del feed.
 
 ## 7. Cierre técnico (45 s)
 

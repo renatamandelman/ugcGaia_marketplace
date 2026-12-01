@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { parseTags } from "@/lib/tags";
+import { queueEmailDispatch } from "@/lib/email/dispatch";
+import { isInsufficientFundsError } from "@/lib/campaign-account";
 
 export interface ProfileState {
   error?: string;
@@ -51,6 +53,8 @@ export interface ApplicationDecision {
   error?: string;
   success?: string;
   conversationId?: string;
+  /** La campaña no tiene saldo para retener el pago: hay que cargarle. */
+  needsFundingCampaignId?: string;
 }
 
 /**
@@ -79,8 +83,22 @@ export async function updateApplicationStatus(
       p_message: message,
     });
 
-    if (error) return { error: error.message };
+    if (error) {
+      if (isInsufficientFundsError(error.message)) {
+        const { data: application } = await supabase
+          .from("applications")
+          .select("campaign_id")
+          .eq("id", applicationId)
+          .maybeSingle();
+        return {
+          error: error.message,
+          needsFundingCampaignId: application?.campaign_id ?? undefined,
+        };
+      }
+      return { error: error.message };
+    }
 
+    queueEmailDispatch();
     revalidatePath("/profile");
     revalidatePath("/dashboard");
     revalidatePath("/messages");
@@ -115,6 +133,7 @@ export async function updateApplicationStatus(
 
   if (error) return { error: error.message };
 
+  queueEmailDispatch();
   revalidatePath("/profile");
   revalidatePath("/dashboard");
   return { success: "Postulación rechazada" };

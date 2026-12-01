@@ -2,15 +2,26 @@ import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  applyCheckoutSession,
+  applyFailedInvoice,
+  applyPaidInvoice,
+  applySubscriptionUpdate,
+} from "@/lib/payments";
+import { queueEmailDispatch } from "@/lib/email/dispatch";
 
 /**
  * Webhook de Stripe (modo test).
  *
  * Eventos que maneja:
- *  - checkout.session.completed  → acredita wallet o activa premium
- *  - customer.subscription.deleted → devuelve la cuenta a free
+ *  - checkout.session.completed      → carga saldo en una campaña o activa Premium
+ *  - invoice.paid                    → renueva Premium cada mes
+ *  - invoice.payment_failed          → avisa que no se pudo cobrar la renovación
+ *  - customer.subscription.updated   → "cancelar al final del período"
+ *  - customer.subscription.deleted   → devuelve la cuenta a free
  *
- * Los RPC son idempotentes: si Stripe reintenta el evento, no duplica saldo.
+ * Los RPC son idempotentes: si Stripe reintenta el evento, no duplica nada.
+ * Suscribí estos eventos en dashboard.stripe.com → Developers → Webhooks.
  */
 export const runtime = "nodejs";
 
@@ -44,44 +55,25 @@ export async function POST(request: Request) {
   try {
     switch (event.type) {
       case "checkout.session.completed":
-      case "checkout.session.async_payment_succeeded": {
-        const session = event.data.object;
-        const kind = session.metadata?.kind;
-        const userId = session.metadata?.user_id;
-        const amount = Number(session.metadata?.amount ?? 0);
-
-        if (!kind || !userId) break;
-        if (session.payment_status !== "paid") break;
-
-        if (kind === "wallet_topup") {
-          const { error } = await admin.rpc("process_wallet_topup", {
-            p_session_id: session.id,
-            p_user_id: userId,
-            p_amount: amount,
-          });
-          if (error) throw new Error(error.message);
-        } else if (kind === "premium") {
-          const subscriptionId =
-            typeof session.subscription === "string"
-              ? session.subscription
-              : session.subscription?.id ?? null;
-
-          const { error } = await admin.rpc("activate_premium", {
-            p_session_id: session.id,
-            p_user_id: userId,
-            p_amount: amount,
-            p_subscription_id: subscriptionId,
-          });
-          if (error) throw new Error(error.message);
-        }
+      case "checkout.session.async_payment_succeeded":
+        await applyCheckoutSession(event.data.object, admin);
         break;
-      }
+
+      case "invoice.paid":
+        await applyPaidInvoice(event.data.object, admin);
+        break;
+
+      case "invoice.payment_failed":
+        await applyFailedInvoice(event.data.object, admin);
+        break;
+
+      case "customer.subscription.updated":
+        await applySubscriptionUpdate(event.data.object, admin);
+        break;
 
       case "customer.subscription.deleted": {
-        const subscription = event.data.object;
-        const userId = subscription.metadata?.user_id;
+        const userId = event.data.object.metadata?.user_id;
         if (!userId) break;
-
         const { error } = await admin.rpc("deactivate_premium", {
           p_user_id: userId,
         });
@@ -98,5 +90,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 
+  queueEmailDispatch();
   return NextResponse.json({ received: true });
 }

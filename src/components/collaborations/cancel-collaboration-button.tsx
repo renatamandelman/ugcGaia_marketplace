@@ -16,7 +16,7 @@ export function CancelCollaborationButton({
   async function handleClick() {
     if (
       !window.confirm(
-        "¿Cancelar la colaboración? Se devuelve el pago retenido a tu wallet."
+        "¿Cancelar la colaboración? El pago retenido vuelve al saldo de la campaña."
       )
     ) {
       return;

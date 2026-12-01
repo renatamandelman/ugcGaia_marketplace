@@ -22,6 +22,7 @@ export default async function SettingsPage() {
     .single();
 
   // Solo creadores acceden a settings
+  if (profile?.role === "admin") redirect("/admin");
   if (!profile || profile.role !== "creator") redirect("/profile");
 
   return (

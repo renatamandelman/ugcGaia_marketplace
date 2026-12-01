@@ -6,36 +6,81 @@ import {
   BadgeCheckIcon,
   EditIcon,
   FileTextIcon,
+  LifeBuoyIcon,
   MailIcon,
+  ShieldIcon,
+  SparklesIcon,
+  StarIcon,
   UsersIcon,
+  WalletIcon,
   VideoIcon,
   XIcon,
 } from "@/components/ui/icons";
 import { markNotificationRead } from "@/app/notifications/actions";
 import type { NotificationRow, NotificationType } from "@/lib/db-types";
 
+const wallet = <WalletIcon width={18} height={18} />;
+const check = <BadgeCheckIcon width={18} height={18} />;
+const cross = <XIcon width={18} height={18} />;
+const shield = <ShieldIcon width={18} height={18} />;
+const star = <StarIcon width={18} height={18} />;
+
 const icons: Record<NotificationType, React.ReactNode> = {
-  application_received: <UsersIcon width={18} height={18} />,
-  application_accepted: <BadgeCheckIcon width={18} height={18} />,
-  application_rejected: <XIcon width={18} height={18} />,
-  message_received: <MailIcon width={18} height={18} />,
+  new_brief_match: <SparklesIcon width={18} height={18} />,
   brief_available: <FileTextIcon width={18} height={18} />,
+  application_received: <UsersIcon width={18} height={18} />,
+  application_accepted: check,
+  application_rejected: cross,
   deliverable_submitted: <VideoIcon width={18} height={18} />,
-  deliverable_approved: <BadgeCheckIcon width={18} height={18} />,
   changes_requested: <EditIcon width={18} height={18} />,
-  collaboration_cancelled: <XIcon width={18} height={18} />,
+  deliverable_approved: check,
+  collaboration_cancelled: cross,
+  payment_released: wallet,
+  campaign_funded: wallet,
+  card_refund: wallet,
+  withdrawal_requested: wallet,
+  withdrawal_paid: wallet,
+  premium_activated: star,
+  premium_renewed: star,
+  premium_payment_failed: star,
+  premium_cancelled: star,
+  dispute_opened: shield,
+  dispute_resolved: shield,
+  account_suspended: shield,
+  account_restored: shield,
+  campaign_moderated: shield,
+  support_ticket: <LifeBuoyIcon width={18} height={18} />,
+  support_reply: <LifeBuoyIcon width={18} height={18} />,
+  message_received: <MailIcon width={18} height={18} />,
 };
 
 const iconStyles: Record<NotificationType, string> = {
+  new_brief_match: "bg-sky-50 text-sky-700",
+  brief_available: "bg-sky-50 text-sky-700",
   application_received: "bg-mint-light/50 text-brand",
   application_accepted: "bg-lime/30 text-brand",
   application_rejected: "bg-red-50 text-red-600",
-  message_received: "bg-paper-deep text-brand-deep",
-  brief_available: "bg-sky-50 text-sky-700",
   deliverable_submitted: "bg-violet-50 text-violet-700",
-  deliverable_approved: "bg-lime/30 text-brand",
   changes_requested: "bg-amber-50 text-amber-700",
+  deliverable_approved: "bg-lime/30 text-brand",
   collaboration_cancelled: "bg-red-50 text-red-600",
+  payment_released: "bg-lime/30 text-brand",
+  campaign_funded: "bg-mint-light/50 text-brand",
+  card_refund: "bg-paper-deep text-brand-deep",
+  withdrawal_requested: "bg-paper-deep text-brand-deep",
+  withdrawal_paid: "bg-lime/30 text-brand",
+  premium_activated: "bg-gold/25 text-clay",
+  premium_renewed: "bg-gold/25 text-clay",
+  premium_payment_failed: "bg-red-50 text-red-600",
+  premium_cancelled: "bg-paper-deep text-taupe",
+  dispute_opened: "bg-amber-50 text-amber-700",
+  dispute_resolved: "bg-mint-light/50 text-brand",
+  account_suspended: "bg-red-50 text-red-600",
+  account_restored: "bg-lime/30 text-brand",
+  campaign_moderated: "bg-amber-50 text-amber-700",
+  support_ticket: "bg-sky-50 text-sky-700",
+  support_reply: "bg-sky-50 text-sky-700",
+  message_received: "bg-paper-deep text-brand-deep",
 };
 
 function formatWhen(iso: string): string {

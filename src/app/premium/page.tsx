@@ -5,6 +5,8 @@ import { PremiumForm } from "@/components/premium/premium-form";
 import { PremiumBadge } from "@/components/ui/premium-badge";
 import { isPremium, PREMIUM_BENEFITS, PREMIUM_MONTHLY_USD } from "@/lib/premium";
 import { syncCheckoutSession } from "@/lib/payments";
+import { queueEmailDispatch } from "@/lib/email/dispatch";
+import { formatDeadlineDate, formatMoney } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "Premium",
@@ -41,13 +43,24 @@ export default async function PremiumPage({
   if (sessionId) {
     const synced = await syncCheckoutSession(sessionId, user.id);
     justActivated = synced?.kind === "premium";
+    if (justActivated && !synced?.alreadyProcessed) queueEmailDispatch();
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("plan, premium_until")
-    .eq("id", user.id)
-    .maybeSingle();
+  const [{ data: profile }, { data: premiumPayments }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("plan, premium_until, premium_cancel_at")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("payments")
+      .select("id, amount, description, paid_at, created_at")
+      .eq("user_id", user.id)
+      .eq("kind", "premium")
+      .eq("status", "paid")
+      .order("created_at", { ascending: false })
+      .limit(12),
+  ]);
 
   const active = isPremium(profile);
 
@@ -134,12 +147,44 @@ export default async function PremiumPage({
             ))}
           </ul>
           <div className="mt-7">
-            <PremiumForm active={active} />
+            <PremiumForm
+              active={active}
+              premiumUntil={profile?.premium_until ?? null}
+              cancelAt={profile?.premium_cancel_at ?? null}
+            />
           </div>
         </section>
       </div>
 
-    
+      {(premiumPayments ?? []).length > 0 ? (
+        <section className="mx-auto mt-10 max-w-2xl">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-taupe">
+            Historial de cobros
+          </h2>
+          <ul className="mt-3 divide-y divide-bone/60 overflow-hidden rounded-2xl border border-bone bg-white">
+            {(premiumPayments ?? []).map((payment) => (
+              <li
+                key={payment.id}
+                className="flex items-center justify-between gap-4 px-5 py-3.5"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-ink">
+                    {payment.description || "Suscripción Premium"}
+                  </p>
+                  <p className="text-xs text-taupe">
+                    {formatDeadlineDate(
+                      String(payment.paid_at ?? payment.created_at).slice(0, 10)
+                    )}
+                  </p>
+                </div>
+                <span className="shrink-0 text-sm font-bold text-ink">
+                  {formatMoney(Number(payment.amount))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </main>
   );
 }

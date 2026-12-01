@@ -1,7 +1,11 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { subscriptionCancelAt } from "@/lib/payments";
+import { queueEmailDispatch } from "@/lib/email/dispatch";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
 import { siteUrl } from "@/lib/site-url";
 import { PREMIUM_MONTHLY_USD, isPremium } from "@/lib/premium";
@@ -80,4 +84,89 @@ export async function startPremiumCheckout(): Promise<PremiumState> {
   }
 
   redirect(session.url);
+}
+
+export interface SubscriptionActionState {
+  error?: string;
+  ok?: string;
+}
+
+/** Busca la suscripción de Stripe del usuario (perfil o último pago Premium). */
+async function findSubscriptionId(userId: string): Promise<string | null> {
+  const admin = createAdminClient();
+  const { data: profile } = await admin
+    .from("profiles")
+    .select("premium_subscription_id")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (profile?.premium_subscription_id) return profile.premium_subscription_id;
+
+  const { data: payment } = await admin
+    .from("payments")
+    .select("stripe_subscription_id")
+    .eq("user_id", userId)
+    .eq("kind", "premium")
+    .not("stripe_subscription_id", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  return payment?.stripe_subscription_id ?? null;
+}
+
+/**
+ * Cancela o reactiva la renovación automática de Premium.
+ * Cancelar no corta el plan: sigue activo hasta el final del período pago.
+ */
+async function setCancelAtPeriodEnd(cancel: boolean): Promise<SubscriptionActionState> {
+  if (!isStripeConfigured()) {
+    return { error: "Stripe no está configurado. Falta STRIPE_SECRET_KEY." };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const subscriptionId = await findSubscriptionId(user.id);
+  if (!subscriptionId) {
+    return { error: "No encontramos tu suscripción en Stripe." };
+  }
+
+  try {
+    const subscription = await getStripe().subscriptions.update(subscriptionId, {
+      cancel_at_period_end: cancel,
+    });
+    // El webhook también lo hace; acá lo aplicamos para verlo al instante.
+    const { error } = await createAdminClient().rpc("set_premium_cancel_at", {
+      p_user_id: user.id,
+      p_cancel_at: subscriptionCancelAt(subscription),
+    });
+    if (error) return { error: error.message };
+  } catch (stripeError) {
+    return {
+      error:
+        stripeError instanceof Error
+          ? `Stripe: ${stripeError.message}`
+          : "Stripe rechazó el cambio.",
+    };
+  }
+
+  queueEmailDispatch();
+  revalidatePath("/premium");
+  return {
+    ok: cancel
+      ? "Listo: no se te va a cobrar más. Seguís siendo Premium hasta el final del período."
+      : "Reactivaste la renovación automática.",
+  };
+}
+
+export async function cancelPremium(): Promise<SubscriptionActionState> {
+  return setCancelAtPeriodEnd(true);
+}
+
+export async function reactivatePremium(): Promise<SubscriptionActionState> {
+  return setCancelAtPeriodEnd(false);
 }

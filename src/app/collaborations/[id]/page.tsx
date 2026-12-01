@@ -22,7 +22,9 @@ import { CancelCollaborationButton } from "@/components/collaborations/cancel-co
 import { CollaborationTimeline } from "@/components/collaborations/collaboration-timeline";
 import { buildCollaborationTimeline } from "@/lib/collaboration-timeline";
 import { cn } from "@/components/ui/utils";
-import type { DeliverableRow, DeliverableStatus } from "@/lib/db-types";
+import { DisputePanel } from "@/components/collaborations/dispute-panel";
+import { LifeBuoyIcon } from "@/components/ui/icons";
+import type { DeliverableRow, DeliverableStatus, DisputeRow } from "@/lib/db-types";
 
 export const metadata = { title: "Colaboración — Gaia" };
 
@@ -154,11 +156,22 @@ export default async function CollaborationDetailPage({
   const isCreator = collaboration.creator_id === user.id;
   const other = isBrand ? collaboration.creator : collaboration.brand;
 
-  const { data: conversation } = await supabase
-    .from("conversations")
-    .select("id")
-    .eq("application_id", collaboration.application_id)
-    .maybeSingle();
+  const [{ data: conversation }, { data: disputeRows }] = await Promise.all([
+    supabase
+      .from("conversations")
+      .select("id")
+      .eq("application_id", collaboration.application_id)
+      .maybeSingle(),
+    supabase
+      .from("disputes")
+      .select("*")
+      .eq("collaboration_id", collaboration.id)
+      .order("created_at", { ascending: false }),
+  ]);
+  const disputes = (disputeRows ?? []) as DisputeRow[];
+  const disputeOpen = disputes.some((dispute) => dispute.status === "open");
+  const isClosed =
+    collaboration.status === "approved" || collaboration.status === "cancelled";
 
   const signedUrls = new Map<string, string>();
   await Promise.all(
@@ -179,17 +192,17 @@ export default async function CollaborationDetailPage({
     MAX_VERSIONS - collaboration.versionsUsed
   );
   const showUpload = canSubmitDeliverable(collaboration, isCreator);
-  const showReview = canReviewDeliverable(collaboration, isBrand);
+  // Con una disputa abierta el pago está congelado: ni aprobar ni cancelar.
+  const showReview = canReviewDeliverable(collaboration, isBrand) && !disputeOpen;
   const title =
     collaboration.campaign?.title ||
     collaboration.brief_snapshot.title ||
     "Colaboración";
   const deliverablesList = briefDeliverableLines(collaboration);
   const timeline = buildCollaborationTimeline(collaboration);
-  const canCancel =
-    isBrand &&
-    collaboration.status !== "approved" &&
-    collaboration.status !== "cancelled";
+  const canCancel = isBrand && !isClosed && !disputeOpen;
+  const canOpenDispute =
+    !isClosed && collaboration.payment_status === "held" && !disputeOpen;
 
   return (
     <main className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
@@ -398,7 +411,7 @@ export default async function CollaborationDetailPage({
                     Colaboración cancelada
                   </p>
                   <p className="mt-1 text-sm text-taupe">
-                    El pago retenido fue devuelto a la marca.
+                    El pago retenido volvió a la cuenta de la campaña.
                   </p>
                 </div>
               ) : null}
@@ -434,7 +447,7 @@ export default async function CollaborationDetailPage({
                 ? "El dinero está retenido por Gaia y se libera cuando aprobás la entrega."
                 : collaboration.payment_status === "released"
                   ? "El pago ya fue liberado al creador."
-                  : "El pago fue devuelto a la marca."}
+                  : "El pago volvió a la cuenta de la campaña."}
             </div>
           </section>
 
@@ -467,12 +480,27 @@ export default async function CollaborationDetailPage({
             ) : null}
           </section>
 
+          <DisputePanel
+            collaborationId={collaboration.id}
+            disputes={disputes}
+            canOpen={canOpenDispute}
+            viewerId={user.id}
+          />
+
+          <Link
+            href={`/support?collaboration=${collaboration.id}`}
+            className="flex items-center justify-center gap-2 rounded-2xl border border-bone bg-white p-3 text-sm font-medium text-taupe shadow-sm transition-colors hover:text-ink"
+          >
+            <LifeBuoyIcon width={16} height={16} />
+            ¿Algún problema? Escribile a soporte
+          </Link>
+
           {canCancel ? (
             <section className="rounded-2xl border border-bone bg-white p-5 shadow-sm">
               <h2 className="text-sm font-semibold text-ink">Zona sensible</h2>
               <p className="mt-1 text-xs leading-5 text-taupe">
-                Si cancelás, se devuelve el pago retenido a tu wallet y el
-                creador recibe una notificación.
+                Si cancelás, el pago retenido vuelve al saldo disponible de la
+                campaña y el creador recibe una notificación.
               </p>
               <div className="mt-3">
                 <CancelCollaborationButton

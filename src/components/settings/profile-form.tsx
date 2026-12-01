@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { TagsInput } from "@/components/ui/tags-input";
 import { TikTokIcon, InstagramIcon, YouTubeIcon } from "@/components/ui/icons";
 import { ImageUploader } from "@/components/ui/image-uploader";
+import { EmailPreference } from "@/components/settings/email-preference";
 import type { Profile } from "@/lib/db-types";
 
 interface ProfileSettingsFormProps {
@@ -26,6 +27,9 @@ export function ProfileSettingsForm({ profile }: ProfileSettingsFormProps) {
     profile.base_rate ? String(profile.base_rate) : ""
   );
   const [tags, setTags] = useState<string[]>(profile.tags ?? []);
+  const [emailNotifications, setEmailNotifications] = useState(
+    profile.email_notifications !== false
+  );
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +61,7 @@ export function ProfileSettingsForm({ profile }: ProfileSettingsFormProps) {
         tiktok_url: tiktokUrl.trim() || null,
         instagram_url: instagramUrl.trim() || null,
         youtube_url: youtubeUrl.trim() || null,
+        email_notifications: emailNotifications,
         updated_at: new Date().toISOString(),
       })
       .eq("id", profile.id);
@@ -84,6 +89,7 @@ export function ProfileSettingsForm({ profile }: ProfileSettingsFormProps) {
     setYoutubeUrl(profile.youtube_url || "");
     setBaseRate(profile.base_rate ? String(profile.base_rate) : "");
     setTags(profile.tags ?? []);
+    setEmailNotifications(profile.email_notifications !== false);
   }
 
   return (
@@ -325,6 +331,11 @@ export function ProfileSettingsForm({ profile }: ProfileSettingsFormProps) {
           />
         </div>
       </div>
+
+      <EmailPreference
+        checked={emailNotifications}
+        onChange={setEmailNotifications}
+      />
 
       {/* Acciones finales */}
       <div className="flex justify-end gap-3">

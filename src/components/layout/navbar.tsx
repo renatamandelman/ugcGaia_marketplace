@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useTransition, useState } from "react";
 import { signOut } from "@/app/auth/actions";
 import { ButtonLink } from "@/components/ui/button";
-import { BellIcon, MailIcon, MenuIcon, XIcon } from "@/components/ui/icons";
+import { BellIcon, LifeBuoyIcon, MailIcon, MenuIcon, XIcon } from "@/components/ui/icons";
 import { cn } from "@/components/ui/utils";
 import type { User } from "@supabase/supabase-js";
 
@@ -20,6 +20,10 @@ interface NavbarProps {
   user?: User | null;
   unreadMessages?: number;
   unreadNotifications?: number;
+  isAdmin?: boolean;
+  /** Cuenta exclusiva de admin: no es creador ni marca. */
+  adminOnly?: boolean;
+  unreadSupport?: number;
 }
 
 function NavIconLink({
@@ -65,13 +69,16 @@ export function Navbar({
   user,
   unreadMessages = 0,
   unreadNotifications = 0,
+  isAdmin = false,
+  adminOnly = false,
+  unreadSupport = 0,
 }: NavbarProps) {
   const [open, setOpen] = useState(false);
   const [signingOut, startSignOut] = useTransition();
 
   const isBrand = (user?.user_metadata?.role as string) === "brand";
 
-  const loggedInLinks: NavLink[] = isBrand
+  const roleLinks: NavLink[] = isBrand
     ? [
         { label: "Panel", href: "/profile" },
         { label: "Creadores", href: "/creators" },
@@ -84,6 +91,12 @@ export function Navbar({
         { label: "Colaboraciones", href: "/collaborations" },
         { label: "Premium", href: "/premium", highlight: true },
       ];
+  const loggedInLinks: NavLink[] = adminOnly
+    ? [{ label: "Panel admin", href: "/admin", highlight: true }]
+    : isAdmin
+      ? [...roleLinks, { label: "Admin", href: "/admin", highlight: true }]
+      : roleLinks;
+  const profileHref = adminOnly ? "/admin" : isBrand ? "/profile" : "/profile/settings";
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#C1C8C4]/20 bg-[#F0FCF7]/80 backdrop-blur-md">
@@ -134,13 +147,22 @@ export function Navbar({
               >
                 <BellIcon width={19} height={19} />
               </NavIconLink>
+              {adminOnly ? null : (
+                <NavIconLink
+                  href="/support"
+                  label="Soporte"
+                  count={unreadSupport}
+                >
+                  <LifeBuoyIcon width={19} height={19} />
+                </NavIconLink>
+              )}
               <span className="mx-1 h-5 w-px bg-bone" aria-hidden="true" />
               <ButtonLink
-                href={isBrand ? "/profile" : "/profile/settings"}
+                href={profileHref}
                 variant="secondary"
                 size="sm"
               >
-                Mi perfil
+                {adminOnly ? "Panel admin" : "Mi perfil"}
               </ButtonLink>
               <button
                 type="button"
@@ -220,13 +242,24 @@ export function Navbar({
                   >
                     <BellIcon width={18} height={18} />
                   </NavIconLink>
+                  {adminOnly ? null : (
+                    <NavIconLink
+                      href="/support"
+                      label="Soporte"
+                      count={unreadSupport}
+                      showLabel
+                      onNavigate={() => setOpen(false)}
+                    >
+                      <LifeBuoyIcon width={18} height={18} />
+                    </NavIconLink>
+                  )}
                 </div>
                 <ButtonLink
-                  href={isBrand ? "/profile" : "/profile/settings"}
+                  href={profileHref}
                   variant="secondary"
                   size="sm"
                 >
-                  Mi perfil
+                  {adminOnly ? "Panel admin" : "Mi perfil"}
                 </ButtonLink>
                 <button
                   type="button"

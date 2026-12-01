@@ -24,7 +24,8 @@ import {
   formatBudget,
   formatBudgetRange,
 } from "@/lib/format";
-import type { ApplicationStatus } from "@/lib/db-types";
+import { toAccount } from "@/lib/campaign-account";
+import type { ApplicationStatus, CampaignAccountRow } from "@/lib/db-types";
 
 interface ApplicantProfile {
   id: string;
@@ -152,7 +153,7 @@ export async function BrandDashboard() {
 
   if (!user) return null;
 
-  const [{ data: profile }, { data: campaigns }, { data: wallet }] =
+  const [{ data: profile }, { data: campaigns }, { data: wallet }, { data: accountRows }] =
     await Promise.all([
       supabase
         .from("profiles")
@@ -171,9 +172,14 @@ export async function BrandDashboard() {
         .select("balance")
         .eq("user_id", user.id)
         .maybeSingle(),
+      supabase.from("campaign_accounts").select("*").eq("brand_id", user.id),
     ]);
 
-  const balance = Number(wallet?.balance ?? 0);
+  // Saldo a favor: lo que quedó en la wallet vieja de la marca.
+  const credit = Number(wallet?.balance ?? 0);
+  const accountByCampaign = new Map(
+    (accountRows ?? []).map((row) => [row.campaign_id as string, row])
+  );
   const premium = isPremium(profile);
 
   const rows = (campaigns ?? []) as unknown as CampaignWithApplications[];
@@ -204,12 +210,11 @@ export async function BrandDashboard() {
   const activeCampaigns = rows.filter(
     (campaign) => campaign.status === "open"
   ).length;
-  const committedBudget = rows.reduce((total, campaign) => {
-    const accepted = (byCampaign[campaign.id] ?? []).filter(
-      (application) => application.status === "accepted"
-    ).length;
-    return total + accepted * campaign.budget_min;
-  }, 0);
+  const accounts = rows.map((campaign) =>
+    toAccount(accountByCampaign.get(campaign.id), campaign.id, user.id)
+  );
+  const totalAvailable = accounts.reduce((sum, account) => sum + account.available, 0);
+  const totalHeld = accounts.reduce((sum, account) => sum + account.held, 0);
 
   const brandName = profile?.full_name?.trim() || "marca";
 
@@ -242,16 +247,20 @@ export async function BrandDashboard() {
           </div>
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-taupe">
-              Saldo en wallet
+              Disponible en tus campañas
             </p>
             <p className="text-2xl font-bold tracking-tight text-ink">
-              {formatBudget(balance)}
+              {formatBudget(totalAvailable)}
+            </p>
+            <p className="text-xs text-taupe">
+              Cada campaña tiene su propia cuenta.
+              {credit > 0 ? ` Tenés ${formatBudget(credit)} de saldo a favor para asignar.` : ""}
             </p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <ButtonLink href="/wallet" variant="primary" size="sm">
-            Cargar saldo
+            Ver cuentas y pagos
           </ButtonLink>
           <ButtonLink href="/premium" variant="secondary" size="sm">
             {premium ? "Gestionar Premium" : "Pasarme a Premium"}
@@ -283,10 +292,10 @@ export async function BrandDashboard() {
           detail="Creadores confirmados"
         />
         <KpiCard
-          label="Presupuesto comprometido"
+          label="Retenido en escrow"
           icon={<WalletIcon width={20} height={20} />}
-          value={formatBudget(committedBudget)}
-          detail="Pago base por creador aceptado"
+          value={formatBudget(totalHeld)}
+          detail="Se libera al aprobar cada entrega"
         />
       </section>
 
@@ -343,10 +352,11 @@ export async function BrandDashboard() {
         </div>
       ) : (
         <div className="grid gap-5">
-          {rows.map((campaign) => (
+          {rows.map((campaign, index) => (
             <CampaignCard
               key={campaign.id}
               campaign={campaign}
+              account={accounts[index]}
               applications={byCampaign[campaign.id] ?? []}
               collaborationByApplication={collaborationByApplication}
             />
@@ -404,10 +414,12 @@ function KpiCard({
 
 function CampaignCard({
   campaign,
+  account,
   applications,
   collaborationByApplication,
 }: {
   campaign: CampaignWithApplications;
+  account: CampaignAccountRow;
   applications: ApplicationWithCreator[];
   collaborationByApplication: Map<string, string>;
 }) {
@@ -457,6 +469,14 @@ function CampaignCard({
                 <UsersIcon width={14} height={14} className="text-brand-deep" />
                 {accepted}/{applications.length} creadores
               </span>
+              <Link
+                href={`/campaigns/${campaign.id}/account`}
+                className="flex items-center gap-1 font-semibold text-brand hover:text-brand-deep"
+              >
+                <WalletIcon width={14} height={14} />
+                {formatBudget(account.available)} disponible
+                {account.held > 0 ? ` · ${formatBudget(account.held)} retenido` : ""}
+              </Link>
               {campaign.deadline ? (
                 <span
                   className={`flex items-center gap-1 ${
@@ -520,6 +540,19 @@ function CampaignCard({
             </span>
           ) : null}
         </div>
+
+        {pending > 0 && account.available < Number(campaign.budget_min) ? (
+          <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-5 text-amber-800">
+            Para aceptar una propuesta la campaña necesita al menos{" "}
+            {formatBudget(Number(campaign.budget_min))} disponibles.{" "}
+            <Link
+              href={`/campaigns/${campaign.id}/account`}
+              className="font-semibold underline underline-offset-2"
+            >
+              Cargar saldo →
+            </Link>
+          </p>
+        ) : null}
 
         {applications.length === 0 ? (
           <p className="mt-3 text-sm leading-6 text-taupe">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { updateApplicationStatus } from "@/app/profile/actions";
 import { cn } from "@/components/ui/utils";
@@ -21,6 +22,7 @@ export function ApplicationActions({
   const [accepting, setAccepting] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [fundCampaignId, setFundCampaignId] = useState<string | null>(null);
 
   const needsMessage = status === "accepted" && !conversationId;
   if (status === "rejected" || (status === "accepted" && conversationId)) {
@@ -39,10 +41,12 @@ export function ApplicationActions({
 
   const decide = (next: "accepted" | "rejected", text = "") => {
     setError(null);
+    setFundCampaignId(null);
     startTransition(async () => {
       const result = await updateApplicationStatus(applicationId, next, text);
       if (result.error) {
         setError(result.error);
+        setFundCampaignId(result.needsFundingCampaignId ?? null);
         return;
       }
       setAccepting(false);
@@ -123,7 +127,17 @@ export function ApplicationActions({
             />
 
             {error ? (
-              <p className="mt-2 text-sm text-red-600">{error}</p>
+              <div className="mt-2 text-sm text-red-600">
+                <p>{error}</p>
+                {fundCampaignId ? (
+                  <Link
+                    href={`/campaigns/${fundCampaignId}/account`}
+                    className="mt-2 inline-flex rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-hover"
+                  >
+                    Cargar saldo en la campaña →
+                  </Link>
+                ) : null}
+              </div>
             ) : null}
 
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

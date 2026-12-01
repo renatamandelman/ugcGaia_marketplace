@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { TagsInput } from "@/components/ui/tags-input";
 import { ImageUploader } from "@/components/ui/image-uploader";
 import { Field, SocialLinkField } from "@/components/settings/profile-form";
+import { EmailPreference } from "@/components/settings/email-preference";
 import type { Profile } from "@/lib/db-types";
 
 const industries = [
@@ -41,6 +42,9 @@ export function BrandProfileForm({ profile }: { profile: Profile }) {
   const [instagramUrl, setInstagramUrl] = useState(profile.instagram_url || "");
   const [youtubeUrl, setYoutubeUrl] = useState(profile.youtube_url || "");
   const [tags, setTags] = useState<string[]>(profile.tags ?? []);
+  const [emailNotifications, setEmailNotifications] = useState(
+    profile.email_notifications !== false
+  );
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +80,7 @@ export function BrandProfileForm({ profile }: { profile: Profile }) {
         tiktok_url: tiktokUrl.trim() || null,
         instagram_url: instagramUrl.trim() || null,
         youtube_url: youtubeUrl.trim() || null,
+        email_notifications: emailNotifications,
         updated_at: new Date().toISOString(),
       })
       .eq("id", profile.id);
@@ -291,6 +296,11 @@ export function BrandProfileForm({ profile }: { profile: Profile }) {
           />
         </div>
       </div>
+
+      <EmailPreference
+        checked={emailNotifications}
+        onChange={setEmailNotifications}
+      />
 
       <div className="flex justify-end">
         <Button variant="primary" size="sm" onClick={handleSave} disabled={saving}>

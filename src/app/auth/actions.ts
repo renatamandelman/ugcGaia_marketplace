@@ -17,7 +17,9 @@ export async function signUp(prev: AuthState, formData: FormData) {
   const email = String(formData.get("email") ?? "");
   const password = String(formData.get("password") ?? "");
   const fullName = String(formData.get("fullName") ?? "");
-  const role = String(formData.get("role") ?? "creator") as UserRole;
+  // El registro público solo crea creadores o marcas (nunca admins).
+  const rawRole = String(formData.get("role") ?? "creator");
+  const role: UserRole = rawRole === "brand" ? "brand" : "creator";
 
   if (!email || !password || !fullName) {
     return { error: "Completá todos los campos." };
@@ -79,8 +81,15 @@ export async function signIn(prev: AuthState, formData: FormData) {
     return { error: "Email o contraseña incorrectos." };
   }
 
-  const role = (data.user?.user_metadata?.role as string) ?? "creator";
-  redirect(role === "brand" ? "/profile" : "/dashboard");
+  // El rol real está en profiles (la metadata no existe en cuentas creadas
+  // desde el dashboard de Supabase, como la del admin).
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", data.user.id)
+    .maybeSingle();
+  const role = profile?.role ?? data.user?.user_metadata?.role ?? "creator";
+  redirect(role === "admin" ? "/admin" : role === "brand" ? "/profile" : "/dashboard");
 }
 
 export async function signOut() {

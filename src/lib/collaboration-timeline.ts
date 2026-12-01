@@ -64,7 +64,7 @@ export function buildCollaborationTimeline(
     if (collaboration.payment_status === "refunded") {
       steps.push({
         title: "Pago devuelto a la marca",
-        description: "El monto retenido volvió a la wallet de la marca.",
+        description: "El monto retenido volvió a la cuenta de la campaña.",
         date: collaboration.updated_at,
         state: "done",
       });
