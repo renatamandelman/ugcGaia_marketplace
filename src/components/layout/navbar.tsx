@@ -20,7 +20,6 @@ interface NavbarProps {
   user?: User | null;
   unreadMessages?: number;
   unreadNotifications?: number;
-  isAdmin?: boolean;
   /** Cuenta exclusiva de admin: no es creador ni marca. */
   adminOnly?: boolean;
   unreadSupport?: number;
@@ -69,7 +68,6 @@ export function Navbar({
   user,
   unreadMessages = 0,
   unreadNotifications = 0,
-  isAdmin = false,
   adminOnly = false,
   unreadSupport = 0,
 }: NavbarProps) {
@@ -91,11 +89,11 @@ export function Navbar({
         { label: "Colaboraciones", href: "/collaborations" },
         { label: "Premium", href: "/premium", highlight: true },
       ];
+  // El panel solo aparece en cuentas exclusivas de admin: un creador o una
+  // marca nunca ven el link, aunque figuren en la tabla de admins.
   const loggedInLinks: NavLink[] = adminOnly
     ? [{ label: "Panel admin", href: "/admin", highlight: true }]
-    : isAdmin
-      ? [...roleLinks, { label: "Admin", href: "/admin", highlight: true }]
-      : roleLinks;
+    : roleLinks;
   const profileHref = adminOnly ? "/admin" : isBrand ? "/profile" : "/profile/settings";
 
   return (

@@ -88,7 +88,6 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           user={user}
           unreadMessages={unreadMessages}
           unreadNotifications={unreadNotifications}
-          isAdmin={isAdmin}
           adminOnly={adminOnly}
           unreadSupport={unreadSupport}
         />
