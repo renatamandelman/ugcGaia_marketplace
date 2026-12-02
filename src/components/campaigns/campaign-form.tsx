@@ -44,6 +44,8 @@ export interface CampaignFormInitial {
   status: "open" | "filled" | "closed";
   tags: string[];
   image_url: string | null;
+  brief_link: string | null;
+  brief_pdf_url: string | null;
 }
 
 interface CampaignFormProps {
@@ -55,6 +57,7 @@ interface CampaignFormProps {
 
 export function CampaignForm({ campaign, userId }: CampaignFormProps) {
   const [imageUrl, setImageUrl] = useState(campaign?.image_url ?? "");
+  const [briefPdfUrl, setBriefPdfUrl] = useState(campaign?.brief_pdf_url ?? "");
   const [deadline, setDeadline] = useState(
     formatDeadlineDate(campaign?.deadline)
   );
@@ -211,6 +214,71 @@ export function CampaignForm({ campaign, userId }: CampaignFormProps) {
           className={textareaClasses}
         />
       </label>
+
+      <div className="flex flex-col gap-3 rounded-xl border border-bone bg-paper/50 p-4">
+        <div>
+          <span className="text-sm font-medium text-ink">
+            Material del brief <span className="font-normal text-taupe">(opcional)</span>
+          </span>
+          <p className="mt-0.5 text-xs text-taupe">
+            Guía de marca, referencias, guión… Sumá un link, un PDF o los dos.
+          </p>
+        </div>
+
+        <label className="flex flex-col gap-1.5">
+          <span className="text-xs font-semibold text-taupe">Link (Drive, Notion, Canva…)</span>
+          <input
+            name="briefLink"
+            type="url"
+            defaultValue={campaign?.brief_link ?? ""}
+            placeholder="https://drive.google.com/…"
+            className={inputClasses}
+          />
+        </label>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs font-semibold text-taupe">PDF (hasta 10MB)</span>
+          <input type="hidden" name="briefPdfUrl" value={briefPdfUrl} />
+          {briefPdfUrl ? (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-bone bg-white px-4 py-3">
+              <a
+                href={briefPdfUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm font-semibold text-brand hover:text-brand-deep"
+              >
+                📄 Ver PDF cargado
+              </a>
+              <ImageUploader
+                label="Reemplazar"
+                userId={userId}
+                folder="briefs"
+                kind="pdf"
+                onUploaded={setBriefPdfUrl}
+                variant="solid"
+              />
+              <button
+                type="button"
+                onClick={() => setBriefPdfUrl("")}
+                className="text-sm font-semibold text-red-600 hover:text-red-700"
+              >
+                Quitar
+              </button>
+            </div>
+          ) : (
+            <div className="self-start">
+              <ImageUploader
+                label="Subir PDF"
+                userId={userId}
+                folder="briefs"
+                kind="pdf"
+                onUploaded={setBriefPdfUrl}
+                variant="solid"
+              />
+            </div>
+          )}
+        </div>
+      </div>
 
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-medium text-ink">Tags de la campaña</span>

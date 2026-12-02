@@ -191,8 +191,12 @@ begin
     raise exception 'Tu cuenta está suspendida. Escribinos para revisar el caso.';
   end if;
 
-  if tg_table_name = 'collaborations' and public.is_suspended(new.creator_id) then
-    raise exception 'La cuenta de este creador está suspendida';
+  -- Dos if anidados a propósito: PL/pgSQL no garantiza cortocircuito en
+  -- "a and b", y las otras tablas no tienen creator_id.
+  if tg_table_name = 'collaborations' then
+    if public.is_suspended(new.creator_id) then
+      raise exception 'La cuenta de este creador está suspendida';
+    end if;
   end if;
 
   return new;

@@ -15,7 +15,6 @@ import {
   VideoIcon,
   CheckIcon,
 } from "@/components/ui/icons";
-import { cn } from "@/components/ui/utils";
 
 interface CampaignDetailPageProps {
   params: Promise<{ id: string }>;
@@ -38,12 +37,25 @@ export default async function CampaignDetailPage({
   const { data: row } = await supabase
     .from("campaigns")
     .select(
-      "id, brand_id, title, description, category, budget_min, budget_max, deliverables, deadline, status, tags, image_url, created_at, profiles(full_name, plan, avatar_url)"
+      "id, brand_id, title, description, category, budget_min, budget_max, deliverables, deadline, status, tags, image_url, brief_link, brief_pdf_url, created_at, profiles(full_name, plan, avatar_url)"
     )
     .eq("id", id)
     .single();
 
   if (!row) notFound();
+
+  // ¿Quién mira? Si es un creador que ya aplicó, el botón queda deshabilitado.
+  const [{ data: viewer }, { data: myApplication }] = user
+    ? await Promise.all([
+        supabase.from("profiles").select("role").eq("id", user.id).maybeSingle(),
+        supabase
+          .from("applications")
+          .select("status")
+          .eq("campaign_id", id)
+          .eq("creator_id", user.id)
+          .maybeSingle(),
+      ])
+    : [{ data: null }, { data: null }];
 
   type BrandRelation =
   | { full_name: string | null; plan?: string | null; avatar_url?: string | null }
@@ -149,6 +161,39 @@ const campaign = {
               </p>
             </div>
 
+            {campaign.brief_link || campaign.brief_pdf_url ? (
+              <div>
+                <h2 className="text-lg font-semibold tracking-tight text-ink">
+                  Material del brief
+                </h2>
+                <p className="mt-1 text-sm text-taupe">
+                  Guía, referencias y detalles que preparó la marca.
+                </p>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  {campaign.brief_pdf_url ? (
+                    <a
+                      href={campaign.brief_pdf_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-2 rounded-xl border border-bone bg-white px-4 py-3 text-sm font-semibold text-ink shadow-sm transition-colors hover:border-brand/50 hover:text-brand"
+                    >
+                      📄 Abrir PDF del brief
+                    </a>
+                  ) : null}
+                  {campaign.brief_link ? (
+                    <a
+                      href={campaign.brief_link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 rounded-xl border border-bone bg-white px-4 py-3 text-sm font-semibold text-ink shadow-sm transition-colors hover:border-brand/50 hover:text-brand"
+                    >
+                      🔗 Abrir link del brief ↗
+                    </a>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+
             {deliverables.length > 0 ? (
               <div>
                 <h2 className="text-lg font-semibold tracking-tight text-ink">
@@ -229,17 +274,22 @@ const campaign = {
                 </>
               ) : (
                 <>
-                  <div className={cn(closed && "opacity-50")}>
-                    <ApplyButton
-                      campaignId={campaign.id}
-                      campaignTitle={campaign.title}
-                      isAuthenticated={Boolean(user)}
-                    />
-                  </div>
+                  <ApplyButton
+                    campaignId={campaign.id}
+                    campaignTitle={campaign.title}
+                    isAuthenticated={Boolean(user)}
+                    applicationStatus={myApplication?.status ?? null}
+                    closed={closed}
+                    notCreator={Boolean(viewer) && viewer?.role !== "creator"}
+                  />
                   <p className="mt-3 text-center text-xs leading-5 text-taupe">
-                    {closed
-                      ? "Esta campaña ya no acepta aplicaciones."
-                      : "¿No tenés cuenta? Registrate como creador para aplicar."}
+                    {myApplication
+                      ? "Te avisamos por notificación cuando la marca responda."
+                      : closed
+                        ? "Esta campaña ya no acepta aplicaciones."
+                        : user
+                          ? "La marca recibe tu perfil y tu portfolio."
+                          : "¿No tenés cuenta? Registrate como creador para aplicar."}
                   </p>
                 </>
               )}

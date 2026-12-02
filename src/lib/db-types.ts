@@ -43,6 +43,8 @@ export interface CampaignRow {
   status: CampaignStatus;
   tags?: string[] | null;
   image_url?: string | null;
+  brief_link?: string | null;
+  brief_pdf_url?: string | null;
   hidden_at?: string | null;
   moderation_note?: string | null;
   created_at: string;

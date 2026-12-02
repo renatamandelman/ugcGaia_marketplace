@@ -66,7 +66,7 @@ export interface CampaignFormState {
   error?: string;
 }
 
-/** La imagen es opcional; solo aceptamos URLs http(s) (las genera el uploader). */
+/** Imagen, link y PDF son opcionales; solo aceptamos URLs http(s). */
 function parseImageUrl(raw: FormDataEntryValue | null): string | null {
   const value = String(raw ?? "").trim();
   return /^https?:\/\//i.test(value) ? value : null;
@@ -103,6 +103,12 @@ export async function createCampaign(
   const deadlineRaw = String(formData.get("deadline") ?? "");
   const tags = parseTags(formData.get("tags"));
   const imageUrl = parseImageUrl(formData.get("imageUrl"));
+  const briefLinkRaw = String(formData.get("briefLink") ?? "").trim();
+  const briefLink = parseImageUrl(briefLinkRaw);
+  const briefPdfUrl = parseImageUrl(formData.get("briefPdfUrl"));
+  if (briefLinkRaw && !briefLink) {
+    return { error: "El link del brief tiene que empezar con https://" };
+  }
 
   if (!title || !description || !category || !budgetMin) {
     return { error: "Completá los campos obligatorios." };
@@ -129,6 +135,8 @@ export async function createCampaign(
       deadline,
       tags,
       image_url: imageUrl,
+      brief_link: briefLink,
+      brief_pdf_url: briefPdfUrl,
       status: "open",
     });
 
@@ -188,6 +196,12 @@ export async function updateCampaign(
   const statusRaw = String(formData.get("status") ?? "open");
   const tags = parseTags(formData.get("tags"));
   const imageUrl = parseImageUrl(formData.get("imageUrl"));
+  const briefLinkRaw = String(formData.get("briefLink") ?? "").trim();
+  const briefLink = parseImageUrl(briefLinkRaw);
+  const briefPdfUrl = parseImageUrl(formData.get("briefPdfUrl"));
+  if (briefLinkRaw && !briefLink) {
+    return { error: "El link del brief tiene que empezar con https://" };
+  }
 
   if (!title || !description || !category || !budgetMin) {
     return { error: "Completá los campos obligatorios." };
@@ -217,6 +231,8 @@ export async function updateCampaign(
       status,
       tags,
       image_url: imageUrl,
+      brief_link: briefLink,
+      brief_pdf_url: briefPdfUrl,
     })
     .eq("id", campaignId);
 

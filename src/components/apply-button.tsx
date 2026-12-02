@@ -10,12 +10,27 @@ interface ApplyButtonProps {
   campaignId: string;
   campaignTitle: string;
   isAuthenticated: boolean;
+  /** Estado de la postulación si el creador ya aplicó a esta campaña. */
+  applicationStatus?: "pending" | "accepted" | "rejected" | null;
+  /** La campaña no recibe postulaciones (completa o cerrada). */
+  closed?: boolean;
+  /** Quien mira es una marca o admin: no puede postularse. */
+  notCreator?: boolean;
 }
+
+const appliedLabel = {
+  pending: "Ya te postulaste · esperando respuesta",
+  accepted: "Tu postulación fue aceptada",
+  rejected: "Ya te postulaste · no fue seleccionada",
+} as const;
 
 export function ApplyButton({
   campaignId,
   campaignTitle,
   isAuthenticated,
+  applicationStatus = null,
+  closed = false,
+  notCreator = false,
 }: ApplyButtonProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -41,6 +56,32 @@ export function ApplyButton({
         <CheckIcon width={16} height={16} />
         Postulación enviada a {campaignTitle}.
       </div>
+    );
+  }
+
+  // Ya aplicó: el botón queda deshabilitado con el estado de su postulación.
+  if (applicationStatus) {
+    return (
+      <Button variant="secondary" size="lg" className="w-full" disabled>
+        <CheckIcon width={16} height={16} />
+        {appliedLabel[applicationStatus]}
+      </Button>
+    );
+  }
+
+  if (closed) {
+    return (
+      <Button variant="secondary" size="lg" className="w-full" disabled>
+        Postulaciones cerradas
+      </Button>
+    );
+  }
+
+  if (notCreator) {
+    return (
+      <Button variant="secondary" size="lg" className="w-full" disabled>
+        Solo los creadores pueden aplicar
+      </Button>
     );
   }
 

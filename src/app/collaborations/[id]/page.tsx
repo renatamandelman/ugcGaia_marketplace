@@ -101,11 +101,6 @@ function DeliverableCard({
         ) : (
           <span className="text-xs text-taupe">Sin archivo adjunto</span>
         )}
-        {deliverable.file_path ? (
-          <span className="text-[11px] text-taupe">
-            Archivo privado en Storage
-          </span>
-        ) : null}
       </div>
 
       {deliverable.feedback ? (

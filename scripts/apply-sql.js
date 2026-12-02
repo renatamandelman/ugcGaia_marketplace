@@ -59,6 +59,7 @@ const FILES = [
   { file: "admin.sql", label: "Superadmin: moderación y disputas" },
   { file: "admin-role.sql", label: "Rol admin para cuentas exclusivas" },
   { file: "support.sql", label: "Soporte: tickets usuario ↔ admin" },
+  { file: "campaign-brief-files.sql", label: "Link y PDF opcionales en el brief" },
 ];
 
 // Códigos de error de Postgres que significan "ya existe" → no es fatal

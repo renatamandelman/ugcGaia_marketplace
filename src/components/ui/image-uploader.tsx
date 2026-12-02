@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
-export type MediaFolder = "banners" | "avatars" | "campaigns";
+export type MediaFolder = "banners" | "avatars" | "campaigns" | "briefs";
 
 interface ImageUploaderProps {
   label: string;
@@ -12,9 +12,15 @@ interface ImageUploaderProps {
   onUploaded: (url: string) => void;
   /** "overlay": botón translúcido sobre un banner. "pill": botón chico blanco. "solid": botón normal sobre fondo claro. */
   variant?: "overlay" | "pill" | "solid";
+  /** Qué acepta: imágenes (default) o un PDF. */
+  kind?: "image" | "pdf";
 }
 
-const MAX_IMAGE_SIZE_MB = 5;
+const MAX_SIZE_MB = { image: 5, pdf: 10 } as const;
+const ACCEPT = {
+  image: "image/jpeg,image/png,image/webp",
+  pdf: "application/pdf",
+} as const;
 
 const variantClasses = {
   overlay:
@@ -36,6 +42,7 @@ export function ImageUploader({
   folder,
   onUploaded,
   variant = "overlay",
+  kind = "image",
 }: ImageUploaderProps) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -49,13 +56,19 @@ export function ImageUploader({
     setUploadError(null);
 
     try {
-      if (!file.type.startsWith("image/")) {
-        setUploadError("El archivo no es una imagen (JPG, PNG o WebP).");
+      const valid =
+        kind === "pdf" ? file.type === "application/pdf" : file.type.startsWith("image/");
+      if (!valid) {
+        setUploadError(
+          kind === "pdf"
+            ? "El archivo tiene que ser un PDF."
+            : "El archivo no es una imagen (JPG, PNG o WebP)."
+        );
         return;
       }
-      if (file.size > MAX_IMAGE_SIZE_MB * 1024 * 1024) {
+      if (file.size > MAX_SIZE_MB[kind] * 1024 * 1024) {
         setUploadError(
-          `La imagen pesa más de ${MAX_IMAGE_SIZE_MB}MB. Comprimila y probá de nuevo.`
+          `El archivo pesa más de ${MAX_SIZE_MB[kind]}MB. Comprimilo y probá de nuevo.`
         );
         return;
       }
@@ -76,7 +89,7 @@ export function ImageUploader({
 
       const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
       const path =
-        folder === "campaigns"
+        folder === "campaigns" || folder === "briefs"
           ? `${folder}/${userId}-${Date.now()}.${ext}`
           : `${folder}/${userId}.${ext}`;
 
@@ -117,7 +130,7 @@ export function ImageUploader({
       <input
         ref={inputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept={ACCEPT[kind]}
         onChange={handleFileChange}
         className="hidden"
       />

@@ -21,7 +21,7 @@ export default async function EditCampaignPage({
   const { data: campaign } = await supabase
     .from("campaigns")
     .select(
-      "id, brand_id, title, description, category, budget_min, budget_max, deliverables, deadline, status, tags, image_url"
+      "id, brand_id, title, description, category, budget_min, budget_max, deliverables, deadline, status, tags, image_url, brief_link, brief_pdf_url"
     )
     .eq("id", id)
     .single();
@@ -54,6 +54,8 @@ export default async function EditCampaignPage({
             status: campaign.status,
             tags: campaign.tags ?? [],
             image_url: campaign.image_url ?? null,
+            brief_link: campaign.brief_link ?? null,
+            brief_pdf_url: campaign.brief_pdf_url ?? null,
           }}
         />
       </div>
