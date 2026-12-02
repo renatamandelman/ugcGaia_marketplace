@@ -645,6 +645,8 @@ function CampaignCard({
                       status={application.status}
                       campaignTitle={campaign.title}
                       conversationId={application.conversation_id}
+                      budgetMin={Number(campaign.budget_min)}
+                      budgetMax={campaign.budget_max != null ? Number(campaign.budget_max) : null}
                     />
                   </div>
                 </li>

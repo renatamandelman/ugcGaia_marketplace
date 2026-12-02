@@ -67,7 +67,9 @@ export interface ApplicationDecision {
 export async function updateApplicationStatus(
   applicationId: string,
   status: "accepted" | "rejected",
-  message = ""
+  message = "",
+  /** Monto a pagar al creador; null = el mínimo del brief. La base valida el rango. */
+  amount: number | null = null
 ): Promise<ApplicationDecision> {
   const supabase = await createClient();
 
@@ -78,9 +80,15 @@ export async function updateApplicationStatus(
   if (!user) return { error: "No autorizado" };
 
   if (status === "accepted") {
+    const parsedAmount =
+      amount !== null && Number.isFinite(amount) && amount > 0
+        ? Math.round(amount * 100) / 100
+        : null;
+
     const { data, error } = await supabase.rpc("accept_application", {
       p_application_id: applicationId,
       p_message: message,
+      p_amount: parsedAmount,
     });
 
     if (error) {

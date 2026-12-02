@@ -11,11 +11,16 @@ export function ApplicationActions({
   status,
   campaignTitle,
   conversationId,
+  budgetMin = 0,
+  budgetMax = null,
 }: {
   applicationId: string;
   status: "pending" | "accepted" | "rejected";
   campaignTitle: string;
   conversationId?: string | null;
+  /** Rango del brief: el monto a pagar se elige dentro de este rango. */
+  budgetMin?: number;
+  budgetMax?: number | null;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -23,6 +28,16 @@ export function ApplicationActions({
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [fundCampaignId, setFundCampaignId] = useState<string | null>(null);
+  const maxAmount = Math.max(budgetMin, budgetMax ?? budgetMin);
+  const hasRange = maxAmount > budgetMin;
+  const [amount, setAmount] = useState(String(budgetMin));
+  const parsedAmount = Number(amount.replace(",", "."));
+  const amountValid =
+    Number.isFinite(parsedAmount) && parsedAmount >= budgetMin && parsedAmount <= maxAmount;
+  const commission = amountValid ? Math.round(parsedAmount * 6) / 100 : 0;
+  const creatorNet = amountValid ? Math.round((parsedAmount - commission) * 100) / 100 : 0;
+  const usd = (value: number) =>
+    `USD ${value.toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
   const needsMessage = status === "accepted" && !conversationId;
   if (status === "rejected" || (status === "accepted" && conversationId)) {
@@ -42,8 +57,17 @@ export function ApplicationActions({
   const decide = (next: "accepted" | "rejected", text = "") => {
     setError(null);
     setFundCampaignId(null);
+    if (next === "accepted" && !needsMessage && !amountValid) {
+      setError(`El monto tiene que estar entre ${usd(budgetMin)} y ${usd(maxAmount)}.`);
+      return;
+    }
     startTransition(async () => {
-      const result = await updateApplicationStatus(applicationId, next, text);
+      const result = await updateApplicationStatus(
+        applicationId,
+        next,
+        text,
+        next === "accepted" && !needsMessage ? parsedAmount : null
+      );
       if (result.error) {
         setError(result.error);
         setFundCampaignId(result.needsFundingCampaignId ?? null);
@@ -98,7 +122,7 @@ export function ApplicationActions({
           aria-modal="true"
           aria-labelledby="accept-dialog-title"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-bone bg-white p-6 shadow-xl">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-bone bg-white p-6 shadow-xl">
             <h2
               id="accept-dialog-title"
               className="text-lg font-semibold text-ink"
@@ -110,6 +134,56 @@ export function ApplicationActions({
                 ? "Tu postulación ya estaba aceptada. Al enviar el primer mensaje se abre la conversación."
                 : "Se abre una conversación con esta persona y le llega tu mensaje como primer aviso."}
             </p>
+
+            {!needsMessage ? (
+              <div className="mt-4 rounded-xl border border-bone bg-paper/60 p-4">
+                <label htmlFor="accept-amount" className="block text-sm font-medium text-ink">
+                  Monto a pagar
+                </label>
+                <p className="mt-0.5 text-xs text-taupe">
+                  {hasRange
+                    ? `Entre ${usd(budgetMin)} y ${usd(maxAmount)}, el rango que publicaste en el brief.`
+                    : `El brief tiene un monto fijo de ${usd(budgetMin)}. Para pagar más, editá el brief y sumale un máximo.`}
+                </p>
+                <div className="mt-2 flex items-center gap-2">
+                  <span className="text-lg font-bold text-taupe">US$</span>
+                  <input
+                    id="accept-amount"
+                    type="number"
+                    inputMode="decimal"
+                    min={budgetMin}
+                    max={maxAmount}
+                    step="0.01"
+                    value={amount}
+                    disabled={!hasRange}
+                    onChange={(event) => setAmount(event.target.value)}
+                    className="h-11 w-full rounded-xl border border-bone bg-white px-3.5 text-base font-semibold text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:bg-paper-deep disabled:text-taupe"
+                  />
+                </div>
+                {hasRange ? (
+                  <input
+                    type="range"
+                    aria-label="Monto a pagar"
+                    min={budgetMin}
+                    max={maxAmount}
+                    step={1}
+                    value={amountValid ? parsedAmount : budgetMin}
+                    onChange={(event) => setAmount(event.target.value)}
+                    className="mt-3 w-full accent-[#022720]"
+                  />
+                ) : null}
+                {amountValid ? (
+                  <p className="mt-2 text-xs text-taupe">
+                    El creador recibe <strong className="text-ink">{usd(creatorNet)}</strong> · comisión
+                    Gaia (6%) {usd(commission)}. Se retiene de la cuenta de la campaña.
+                  </p>
+                ) : (
+                  <p className="mt-2 text-xs font-medium text-red-600">
+                    Elegí un monto entre {usd(budgetMin)} y {usd(maxAmount)}.
+                  </p>
+                )}
+              </div>
+            ) : null}
 
             <label
               htmlFor="accept-message"
@@ -152,14 +226,16 @@ export function ApplicationActions({
               <button
                 type="button"
                 onClick={() => decide("accepted", message)}
-                disabled={pending}
+                disabled={pending || (!needsMessage && !amountValid)}
                 className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {pending
                   ? "Enviando..."
                   : needsMessage
                     ? "Enviar mensaje"
-                    : "Aceptar y enviar mensaje"}
+                    : amountValid
+                      ? `Aceptar por ${usd(parsedAmount)}`
+                      : "Aceptar y enviar mensaje"}
               </button>
             </div>
           </div>

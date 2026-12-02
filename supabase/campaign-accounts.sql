@@ -363,6 +363,13 @@ begin
     raise exception 'El monto de la colaboración es inválido';
   end if;
 
+  -- La marca elige cuánto pagar, pero dentro del rango que publicó.
+  if v_amount < v_budget_min
+     or v_amount > greatest(v_budget_min, coalesce(v_budget_max, v_budget_min)) then
+    raise exception 'El monto tiene que estar entre USD % y USD % (el rango del brief)',
+      v_budget_min, greatest(v_budget_min, coalesce(v_budget_max, v_budget_min));
+  end if;
+
   v_commission := round(v_amount * 0.06, 2);
   v_creator_amount := v_amount - v_commission;
 
