@@ -7,7 +7,7 @@ const statusLabel: Record<string, string> = {
   brief_sent: "Brief enviado",
   in_progress: "En curso",
   submitted: "Entrega en revisión",
-  approved: "Aprobada",
+  approved: "Terminada",
   cancelled: "Cancelada",
 };
 

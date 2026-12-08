@@ -32,7 +32,10 @@ export interface CollaborationListItem extends CollaborationRow {
   creator: PersonMini | null;
   deliverables: DeliverableRow[];
   latestDeliverable: DeliverableRow | null;
+  /** La marca puede revisar la última entrega ahora (ni cerrada ni en disputa). */
   pendingReview: boolean;
+  /** Hay una disputa sin resolver: todo queda congelado. */
+  disputeOpen: boolean;
   versionsUsed: number;
 }
 
@@ -57,8 +60,12 @@ export async function fetchCollaborations(
   ];
   const collaborationIds = collaborations.map((row) => row.id);
 
-  const [{ data: campaignRows }, { data: personRows }, { data: deliverableRows }] =
-    await Promise.all([
+  const [
+    { data: campaignRows },
+    { data: personRows },
+    { data: deliverableRows },
+    { data: disputeRows },
+  ] = await Promise.all([
       supabase
         .from("campaigns")
         .select("id, title, status, category")
@@ -72,7 +79,15 @@ export async function fetchCollaborations(
         .select("*")
         .in("collaboration_id", collaborationIds)
         .order("version", { ascending: false }),
+      supabase
+        .from("disputes")
+        .select("collaboration_id")
+        .in("collaboration_id", collaborationIds)
+        .eq("status", "open"),
     ]);
+  const disputed = new Set(
+    (disputeRows ?? []).map((row) => row.collaboration_id as string)
+  );
 
   const campaignById = new Map(
     ((campaignRows ?? []) as CampaignMini[]).map((row) => [row.id, row])
@@ -91,6 +106,7 @@ export async function fetchCollaborations(
   return collaborations.map((collaboration) => {
     const deliverables = deliverablesByCollaboration.get(collaboration.id) ?? [];
     const latestDeliverable = deliverables[0] ?? null;
+    const disputeOpen = disputed.has(collaboration.id);
 
     return {
       ...collaboration,
@@ -99,10 +115,20 @@ export async function fetchCollaborations(
       creator: personById.get(collaboration.creator_id) ?? null,
       deliverables,
       latestDeliverable,
-      pendingReview: latestDeliverable?.status === "submitted",
+      disputeOpen,
+      // Una disputa puede cerrar la colaboración sin que la marca revise la
+      // última entrega: mirar solo la entrega la dejaría "en revisión" siempre.
+      pendingReview:
+        latestDeliverable?.status === "submitted" &&
+        !disputeOpen &&
+        !isCollaborationClosed(collaboration.status),
       versionsUsed: deliverables.length,
     };
   });
+}
+
+export function isCollaborationClosed(status: CollaborationStatus): boolean {
+  return status === "approved" || status === "cancelled";
 }
 
 export function collaborationStatusLabel(status: CollaborationStatus): string {
@@ -114,7 +140,7 @@ export function collaborationStatusLabel(status: CollaborationStatus): string {
     case "submitted":
       return "En revisión";
     case "approved":
-      return "Aprobada";
+      return "Terminada";
     case "cancelled":
       return "Cancelada";
   }
@@ -131,9 +157,16 @@ export function paymentStatusLabel(status: PaymentStatus): string {
   }
 }
 
-export function deliverableStatusLabel(status: DeliverableStatus): string {
+export function deliverableStatusLabel(
+  status: DeliverableStatus,
+  collaboration?: Pick<CollaborationListItem, "status" | "disputeOpen">
+): string {
   switch (status) {
     case "submitted":
+      if (collaboration?.disputeOpen) return "En disputa";
+      if (collaboration && isCollaborationClosed(collaboration.status)) {
+        return "Cerrada por disputa";
+      }
       return "Esperando revisión";
     case "approved":
       return "Aprobada";
@@ -147,7 +180,7 @@ export function canSubmitDeliverable(
   isCreator: boolean
 ): boolean {
   if (!isCreator) return false;
-  if (collaboration.status === "approved" || collaboration.status === "cancelled") {
+  if (isCollaborationClosed(collaboration.status) || collaboration.disputeOpen) {
     return false;
   }
   if (collaboration.pendingReview) return false;

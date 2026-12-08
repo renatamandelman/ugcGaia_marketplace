@@ -4,6 +4,7 @@ import { AdminFlash } from "@/components/admin/flash";
 import { DisputeResolutionForm } from "@/components/admin/dispute-resolution-form";
 import { disputeOutcome, resolutionLabel } from "@/lib/disputes";
 import { formatMoney } from "@/lib/format";
+import { deliverableStatusLabel } from "@/lib/collaborations";
 import type { DisputeRow } from "@/lib/db-types";
 
 function formatDateTime(iso: string): string {
@@ -188,7 +189,12 @@ export default async function AdminDisputesPage({
                     {deliverable ? (
                       <>
                         <p className="mt-1 text-ink">
-                          Versión {deliverable.version} · {deliverable.status} ·{" "}
+                          Versión {deliverable.version} ·{" "}
+                          {deliverableStatusLabel(deliverable.status, {
+                            status: collab?.status ?? "submitted",
+                            disputeOpen: open,
+                          })}{" "}
+                          ·{" "}
                           {formatDateTime(deliverable.submitted_at)}
                         </p>
                         {deliverable.notes ? (

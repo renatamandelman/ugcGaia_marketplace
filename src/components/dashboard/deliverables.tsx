@@ -33,6 +33,9 @@ function actionFor(collaboration: CollaborationListItem): {
   label: string;
   variant: "primary" | "secondary";
 } {
+  if (collaboration.disputeOpen) {
+    return { label: "Ver disputa", variant: "secondary" };
+  }
   if (collaboration.status === "submitted") {
     return { label: "Ver estado", variant: "secondary" };
   }
@@ -130,7 +133,7 @@ function CollaborationRowCard({
           <div className="min-w-0">
             <div className="mb-1.5 flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-mint/40 px-2.5 py-0.5 text-xs font-bold text-brand">
-                {collaborationStatusLabel(collaboration.status)}
+                {collaboration.disputeOpen ? "En disputa" : collaborationStatusLabel(collaboration.status)}
               </span>
               <span className="rounded-full bg-paper-deep px-2.5 py-0.5 text-xs font-bold text-brand">
                 {collaboration.brief_snapshot.category ||

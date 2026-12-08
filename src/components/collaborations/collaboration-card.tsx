@@ -30,17 +30,19 @@ const paymentStyles: Record<PaymentStatus, string> = {
 
 export function CollaborationStatusBadge({
   status,
+  disputeOpen = false,
 }: {
   status: CollaborationStatus;
+  disputeOpen?: boolean;
 }) {
   return (
     <span
       className={cn(
         "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset",
-        statusStyles[status]
+        disputeOpen ? "bg-amber-50 text-amber-800 ring-amber-600/20" : statusStyles[status]
       )}
     >
-      {collaborationStatusLabel(status)}
+      {disputeOpen ? "En disputa" : collaborationStatusLabel(status)}
     </span>
   );
 }
@@ -90,7 +92,10 @@ export function CollaborationCard({
           />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <CollaborationStatusBadge status={collaboration.status} />
+              <CollaborationStatusBadge
+                status={collaboration.status}
+                disputeOpen={collaboration.disputeOpen}
+              />
               <PaymentStatusBadge status={collaboration.payment_status} />
               {collaboration.pendingReview ? (
                 <span className="rounded-full bg-lime/40 px-2.5 py-1 text-[11px] font-bold text-brand">
@@ -117,7 +122,8 @@ export function CollaborationCard({
                 <span>
                   Última:{" "}
                   {deliverableStatusLabel(
-                    collaboration.latestDeliverable.status
+                    collaboration.latestDeliverable.status,
+                    collaboration
                   )}
                 </span>
               ) : (
@@ -139,7 +145,15 @@ export function CollaborationCard({
             )}
           </p>
           <p className="text-xs text-taupe">
-            {isBrand ? "retenidos" : "a recibir"}
+            {collaboration.payment_status === "released"
+              ? isBrand
+                ? "pagados"
+                : "cobrados"
+              : collaboration.payment_status === "refunded"
+                ? "devueltos a la campaña"
+                : isBrand
+                  ? "retenidos"
+                  : "a recibir"}
           </p>
           <span className="mt-3 inline-block text-xs font-semibold text-brand">
             Abrir colaboración →

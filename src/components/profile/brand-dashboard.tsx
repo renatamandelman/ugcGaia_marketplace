@@ -153,7 +153,7 @@ export async function BrandDashboard() {
 
   if (!user) return null;
 
-  const [{ data: profile }, { data: campaigns }, { data: wallet }, { data: accountRows }] =
+  const [{ data: profile }, { data: campaigns }, { data: accountRows }] =
     await Promise.all([
       supabase
         .from("profiles")
@@ -167,16 +167,9 @@ export async function BrandDashboard() {
         )
         .eq("brand_id", user.id)
         .order("created_at", { ascending: false }),
-      supabase
-        .from("wallets")
-        .select("balance")
-        .eq("user_id", user.id)
-        .maybeSingle(),
       supabase.from("campaign_accounts").select("*").eq("brand_id", user.id),
     ]);
 
-  // Saldo a favor: lo que quedó en la wallet vieja de la marca.
-  const credit = Number(wallet?.balance ?? 0);
   const accountByCampaign = new Map(
     (accountRows ?? []).map((row) => [row.campaign_id as string, row])
   );
@@ -213,7 +206,6 @@ export async function BrandDashboard() {
   const accounts = rows.map((campaign) =>
     toAccount(accountByCampaign.get(campaign.id), campaign.id, user.id)
   );
-  const totalAvailable = accounts.reduce((sum, account) => sum + account.available, 0);
   const totalHeld = accounts.reduce((sum, account) => sum + account.held, 0);
 
   const brandName = profile?.full_name?.trim() || "marca";
@@ -246,21 +238,17 @@ export async function BrandDashboard() {
             <WalletIcon width={20} height={20} />
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-taupe">
-              Disponible en tus campañas
-            </p>
-            <p className="text-2xl font-bold tracking-tight text-ink">
-              {formatBudget(totalAvailable)}
-            </p>
-            <p className="text-xs text-taupe">
-              Cada campaña tiene su propia cuenta.
-              {credit > 0 ? ` Tenés ${formatBudget(credit)} de saldo a favor para asignar.` : ""}
+            <h2 className="text-base font-semibold text-ink">
+              Presupuesto de tus campañas
+            </h2>
+            <p className="text-sm text-taupe">
+              Cargá y gestioná el presupuesto de cada campaña por separado.
             </p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <ButtonLink href="/wallet" variant="primary" size="sm">
-            Ver cuentas y pagos
+            Gestionar presupuestos
           </ButtonLink>
           <ButtonLink href="/premium" variant="secondary" size="sm">
             {premium ? "Gestionar Premium" : "Pasarme a Premium"}

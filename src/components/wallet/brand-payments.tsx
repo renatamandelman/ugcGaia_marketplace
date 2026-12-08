@@ -66,7 +66,7 @@ export async function BrandPayments({
             Cuenta de marca
           </p>
           <h1 className="mt-1 flex items-center gap-2 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-            Pagos y cuentas
+            Presupuesto de campañas
             {premium ? <PremiumBadge size="md" /> : null}
           </h1>
           <p className="mt-1.5 max-w-xl text-sm text-taupe">
@@ -96,7 +96,7 @@ export async function BrandPayments({
       ) : null}
 
       <h2 className="mt-10 text-sm font-bold uppercase tracking-wider text-taupe">
-        Cuentas por campaña
+        Presupuesto por campaña
       </h2>
       {rows.length === 0 ? (
         <div className="mt-3 rounded-2xl border border-dashed border-bone bg-white p-8 text-center">

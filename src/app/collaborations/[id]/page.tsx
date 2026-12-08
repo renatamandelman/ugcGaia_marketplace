@@ -55,9 +55,11 @@ const deliverableStyles: Record<DeliverableStatus, string> = {
 
 function DeliverableCard({
   deliverable,
+  collaboration,
   fileUrl,
 }: {
   deliverable: DeliverableRow;
+  collaboration: CollaborationListItem;
   fileUrl: string | null;
 }) {
   const link = deliverable.external_url || fileUrl;
@@ -75,7 +77,7 @@ function DeliverableCard({
               deliverableStyles[deliverable.status]
             )}
           >
-            {deliverableStatusLabel(deliverable.status)}
+            {deliverableStatusLabel(deliverable.status, collaboration)}
           </span>
         </div>
         <span className="text-xs text-taupe">
@@ -217,7 +219,10 @@ export default async function CollaborationDetailPage({
       <header className="mt-4 flex flex-col gap-4 border-b border-bone pb-6 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <CollaborationStatusBadge status={collaboration.status} />
+            <CollaborationStatusBadge
+              status={collaboration.status}
+              disputeOpen={disputeOpen}
+            />
             <PaymentStatusBadge status={collaboration.payment_status} />
             <span className="text-xs text-taupe">
               Creada el {formatDate(collaboration.created_at)}
@@ -237,7 +242,15 @@ export default async function CollaborationDetailPage({
 
         <div className="sm:text-right">
           <p className="text-xs uppercase tracking-wide text-taupe">
-            {isBrand ? "Pago retenido" : "Vas a recibir"}
+            {collaboration.payment_status === "released"
+              ? isBrand
+                ? "Pagaste"
+                : "Cobraste"
+              : collaboration.payment_status === "refunded"
+                ? "Monto devuelto"
+                : isBrand
+                  ? "Pago retenido"
+                  : "Vas a recibir"}
           </p>
           <p className="text-2xl font-bold text-ink">
             {formatBudget(
@@ -343,6 +356,7 @@ export default async function CollaborationDetailPage({
               <div className="mt-3">
                 <DeliverableCard
                   deliverable={latest}
+                  collaboration={collaboration}
                   fileUrl={signedUrls.get(latest.id) ?? null}
                 />
 
@@ -356,6 +370,7 @@ export default async function CollaborationDetailPage({
                         <DeliverableCard
                           key={deliverable.id}
                           deliverable={deliverable}
+                          collaboration={collaboration}
                           fileUrl={signedUrls.get(deliverable.id) ?? null}
                         />
                       ))}
@@ -387,7 +402,9 @@ export default async function CollaborationDetailPage({
               collaboration.status !== "approved" &&
               collaboration.status !== "cancelled" ? (
                 <div className="rounded-2xl border border-bone bg-white p-5 text-sm text-taupe">
-                  {latest?.status === "submitted"
+                  {disputeOpen
+                    ? "Hay una disputa abierta. Vas a poder seguir cuando el equipo de Gaia la resuelva."
+                    : latest?.status === "submitted"
                     ? "Tu entrega está en revisión. Cuando la marca responda vas a recibir una notificación."
                     : `Usaste las ${MAX_VERSIONS} versiones disponibles. La marca tiene que aprobar la entrega o abrir una disputa.`}
                 </div>
