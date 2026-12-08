@@ -87,7 +87,7 @@ export function ApplyButton({
 
   if (!isAuthenticated) {
     return (
-      <ButtonLink href="/login" variant="primary" size="lg" className="w-full">
+      <ButtonLink href={`/login?next=/campaigns/${campaignId}`} variant="primary" size="lg" className="w-full">
         Ingresá para aplicar
       </ButtonLink>
     );

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { NavigationTracker } from "@/components/navigation/back-link";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { createClient } from "@/lib/supabase/server";
@@ -37,6 +38,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   let unreadNotifications = 0;
   let isAdmin = false;
   let adminOnly = false;
+  let userRole: string | null = null;
   let unreadSupport = 0;
   let suspension: { reason: string | null } | null = null;
 
@@ -70,7 +72,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     unreadMessages = messagesResult.count ?? 0;
     unreadNotifications = activityResult.count ?? 0;
     isAdmin = statusResult.data?.is_admin === true;
-    adminOnly = isAdmin && roleResult.data?.role === "admin";
+    userRole = roleResult.data?.role ?? null;
+    adminOnly = isAdmin && userRole === "admin";
     unreadSupport = supportResult.count ?? 0;
     if (statusResult.data?.suspended_at) {
       suspension = { reason: statusResult.data.suspension_reason };
@@ -84,6 +87,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
+        <NavigationTracker isBrand={userRole === "brand"} />
         <Navbar
           user={user}
           unreadMessages={unreadMessages}

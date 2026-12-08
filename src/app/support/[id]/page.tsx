@@ -1,10 +1,10 @@
+import { BackLink } from "@/components/navigation/back-link";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SupportThread } from "@/components/support/support-thread";
 import { TicketReplyForm } from "@/components/support/support-forms";
-import { ArrowLeftIcon } from "@/components/ui/icons";
 import { cn } from "@/components/ui/utils";
 import {
   supportCategoryLabel,
@@ -47,13 +47,7 @@ export default async function SupportTicketPage({
 
   return (
     <main className="mx-auto w-full max-w-3xl px-5 py-10 sm:px-8 sm:py-14">
-      <Link
-        href="/support"
-        className="inline-flex items-center gap-2 text-sm font-medium text-brand hover:text-brand-deep"
-      >
-        <ArrowLeftIcon width={16} height={16} />
-        Mis pedidos
-      </Link>
+      <BackLink href="/support" label="Volver a soporte" />
 
       <header className="mt-4 border-b border-bone pb-5">
         <div className="flex flex-wrap items-center gap-2">

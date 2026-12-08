@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/navigation/back-link";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -17,7 +18,7 @@ import {
   UseCreditForm,
 } from "@/components/campaign-account/account-forms";
 import { StatusBadge } from "@/components/ui/badge";
-import { ArrowLeftIcon, LifeBuoyIcon, WalletIcon } from "@/components/ui/icons";
+import { LifeBuoyIcon, WalletIcon } from "@/components/ui/icons";
 import { cn } from "@/components/ui/utils";
 import type { CampaignTransactionRow } from "@/lib/db-types";
 
@@ -118,13 +119,7 @@ export default async function CampaignAccountPage({
 
   return (
     <main className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
-      <Link
-        href={`/campaigns/${campaign.id}`}
-        className="inline-flex items-center gap-2 text-sm font-medium text-brand hover:text-brand-deep"
-      >
-        <ArrowLeftIcon width={16} height={16} />
-        Volver a la campaña
-      </Link>
+      <BackLink href={`/campaigns/${campaign.id}`} label="Volver al brief" />
 
       <header className="mt-4 flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -144,6 +139,17 @@ export default async function CampaignAccountPage({
         </div>
       </header>
 
+      {query.created === "1" ? (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand/20 bg-brand/10 px-4 py-3.5 text-sm text-brand">
+          <p>
+            <strong>¡Tu brief ya está publicado!</strong> Cargale presupuesto ahora o
+            hacelo cuando quieras aceptar a un creador.
+          </p>
+          <Link href={`/campaigns/${campaign.id}`} className="font-semibold underline underline-offset-2">
+            Ver el brief
+          </Link>
+        </div>
+      ) : null}
       {justFunded !== null ? (
         <div className="mt-6 rounded-2xl border border-brand/20 bg-brand/10 px-4 py-3.5 text-sm font-semibold text-brand">
           ¡Listo! Acreditamos {formatMoney(justFunded)} en esta campaña.

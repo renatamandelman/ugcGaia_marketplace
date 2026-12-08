@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/navigation/back-link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -152,7 +153,8 @@ export default async function WalletPage({
 
   return (
     <main className="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8 sm:py-14">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <BackLink href="/dashboard" label="Volver al dashboard" />
+      <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-taupe">
             {profile?.role === "brand" ? "Cuenta de marca" : "Cuenta de creador"}

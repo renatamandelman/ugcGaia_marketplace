@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { safeNext } from "@/lib/safe-next";
 import { siteUrl } from "@/lib/site-url";
 
 export type UserRole = "creator" | "brand";
@@ -89,6 +90,8 @@ export async function signIn(prev: AuthState, formData: FormData) {
     .eq("id", data.user.id)
     .maybeSingle();
   const role = profile?.role ?? data.user?.user_metadata?.role ?? "creator";
+  const next = safeNext(formData.get("next"));
+  if (next) redirect(next);
   redirect(role === "admin" ? "/admin" : role === "brand" ? "/profile" : "/dashboard");
 }
 

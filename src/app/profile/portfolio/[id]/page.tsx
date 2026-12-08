@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/navigation/back-link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { PortfolioShowcase } from "@/components/portfolio/showcase";
@@ -52,6 +53,11 @@ export default async function PortfolioPage({ params }: PortfolioPageProps) {
 
   return (
     <main className="mx-auto w-full max-w-7xl space-y-8 px-5 py-8 sm:px-8 sm:py-12">
+      <BackLink
+        href={isOwner ? "/profile/settings" : "/creators"}
+        label={isOwner ? "Volver a mi perfil" : "Volver a creadores"}
+      />
+
       {/* Hero profile header */}
       <section className="relative overflow-hidden rounded-2xl border border-bone bg-white shadow-sm">
         {/* Banner */}

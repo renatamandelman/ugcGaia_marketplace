@@ -70,13 +70,26 @@ export async function MyApplications() {
     .filter((app) => app.status === "accepted")
     .map((app) => app.id);
 
-  const { data: conversations } =
+  const [{ data: conversations }, { data: collaborations }] =
     acceptedIds.length > 0
-      ? await supabase
-          .from("conversations")
-          .select("id, application_id")
-          .in("application_id", acceptedIds)
-      : { data: [] };
+      ? await Promise.all([
+          supabase
+            .from("conversations")
+            .select("id, application_id")
+            .in("application_id", acceptedIds),
+          supabase
+            .from("collaborations")
+            .select("id, application_id")
+            .in("application_id", acceptedIds),
+        ])
+      : [{ data: [] }, { data: [] }];
+
+  const collaborationByApplication = new Map(
+    (collaborations ?? []).map((row) => [
+      row.application_id as string,
+      row.id as string,
+    ])
+  );
 
   const conversationByApplication = new Map(
     (conversations ?? []).map((row) => [
@@ -123,7 +136,11 @@ export async function MyApplications() {
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <Link
-                    href={`/campaigns/${campaign?.id ?? ""}`}
+                    href={
+                      collaborationByApplication.has(app.id)
+                        ? `/collaborations/${collaborationByApplication.get(app.id)}`
+                        : `/campaigns/${campaign?.id ?? ""}`
+                    }
                     className="text-sm font-semibold text-ink transition-colors hover:text-brand"
                   >
                     {campaign?.title ?? "Campaña"}
@@ -143,13 +160,21 @@ export async function MyApplications() {
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-2">
                   <StatusBadge status={app.status} />
+                  {collaborationByApplication.has(app.id) ? (
+                    <Link
+                      href={`/collaborations/${collaborationByApplication.get(app.id)}`}
+                      className="text-xs font-semibold text-brand transition-colors hover:text-brand-deep"
+                    >
+                      Ver colaboración →
+                    </Link>
+                  ) : null}
                   {conversationByApplication.get(app.id) ? (
-                    <a
+                    <Link
                       href={`/messages/${conversationByApplication.get(app.id)}`}
                       className="text-xs font-semibold text-brand transition-colors hover:text-brand-deep"
                     >
                       Abrir conversación →
-                    </a>
+                    </Link>
                   ) : null}
                 </div>
               </div>

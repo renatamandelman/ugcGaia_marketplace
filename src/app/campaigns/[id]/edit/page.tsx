@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/navigation/back-link";
 import { redirect, notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { CampaignForm } from "@/components/campaigns/campaign-form";
@@ -31,7 +32,8 @@ export default async function EditCampaignPage({
 
   return (
     <div className="mx-auto w-full max-w-2xl px-5 py-10 sm:px-8 sm:py-14">
-      <h1 className="text-2xl font-semibold tracking-tight text-ink">
+      <BackLink href={`/campaigns/${id}`} label="Volver al brief" />
+      <h1 className="mt-4 text-2xl font-semibold tracking-tight text-ink">
         Editar campaña
       </h1>
       <p className="mt-1 text-sm text-taupe">

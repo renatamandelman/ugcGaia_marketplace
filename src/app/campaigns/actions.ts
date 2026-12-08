@@ -122,7 +122,7 @@ export async function createCampaign(
   const budgetMax =
     budgetMaxRaw && budgetMaxRaw !== "" ? Number(budgetMaxRaw) : null;
 
-  const { error } = await supabase
+  const { data: created, error } = await supabase
     .from("campaigns")
     .insert({
       brand_id: user.id,
@@ -138,7 +138,9 @@ export async function createCampaign(
       brief_link: briefLink,
       brief_pdf_url: briefPdfUrl,
       status: "open",
-    });
+    })
+    .select("id")
+    .single();
 
   if (error) {
     return { error: error.message };
@@ -147,7 +149,9 @@ export async function createCampaign(
   queueEmailDispatch();
   revalidatePath("/");
   revalidatePath("/campaigns");
-  redirect("/campaigns");
+  revalidatePath("/profile");
+  // Siguiente paso natural: sin presupuesto no se puede aceptar a nadie.
+  redirect(`/campaigns/${created.id}/account?created=1`);
 }
 
 /** Valida que el user sea la marca DUEÑA de la campaña. Devuelve la campaña o un error. */

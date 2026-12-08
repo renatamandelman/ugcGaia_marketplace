@@ -1,12 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { use, useActionState } from "react";
 import { signIn } from "@/app/auth/actions";
 import { buttonClasses } from "@/components/ui/button";
 import { cn } from "@/components/ui/utils";
 
-export default function LoginPage() {
+export default function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
+  const { next } = use(searchParams);
   const [state, formAction, pending] = useActionState(signIn, { error: "" });
 
   return (
@@ -26,6 +31,7 @@ export default function LoginPage() {
         </p>
 
         <form action={formAction} className="mt-8 flex flex-col gap-4">
+          {typeof next === "string" ? <input type="hidden" name="next" value={next} /> : null}
           <label className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-ink">Email</span>
             <input

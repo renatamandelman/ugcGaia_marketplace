@@ -1,15 +1,15 @@
+import { BackLink } from "@/components/navigation/back-link";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { formatBudgetRange, deadlineLabel, formatDeadlineDate } from "@/lib/format";
 import { Avatar } from "@/components/ui/avatar";
 import { StatusBadge, CategoryBadge } from "@/components/ui/badge";
 import { PremiumBadge } from "@/components/ui/premium-badge";
+import { ButtonLink } from "@/components/ui/button";
 import { ApplyButton } from "@/components/apply-button";
 import { CampaignOwnerActions } from "@/components/campaigns/owner-actions";
 import {
-  ArrowLeftIcon,
   ClockIcon,
   DollarIcon,
   VideoIcon,
@@ -50,12 +50,21 @@ export default async function CampaignDetailPage({
         supabase.from("profiles").select("role").eq("id", user.id).maybeSingle(),
         supabase
           .from("applications")
-          .select("status")
+          .select("id, status")
           .eq("campaign_id", id)
           .eq("creator_id", user.id)
           .maybeSingle(),
       ])
     : [{ data: null }, { data: null }];
+
+  const { data: myCollaboration } =
+    myApplication?.status === "accepted"
+      ? await supabase
+          .from("collaborations")
+          .select("id")
+          .eq("application_id", myApplication.id)
+          .maybeSingle()
+      : { data: null };
 
   type BrandRelation =
   | { full_name: string | null; plan?: string | null; avatar_url?: string | null }
@@ -96,13 +105,10 @@ const campaign = {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
-      <Link
-        href="/campaigns"
-        className="inline-flex items-center gap-2 text-sm font-medium text-brand transition-colors hover:text-brand"
-      >
-        <ArrowLeftIcon width={16} height={16} />
-        Volver a campañas
-      </Link>
+      <BackLink
+        href={isOwner ? "/profile" : "/campaigns"}
+        label={isOwner ? "Volver al panel" : "Volver a campañas"}
+      />
 
       <div className="mt-6 grid gap-10 lg:grid-cols-[1.5fr_1fr]">
         {/* Main column */}
@@ -274,6 +280,15 @@ const campaign = {
                 </>
               ) : (
                 <>
+                  {myCollaboration ? (
+                    <ButtonLink
+                      href={`/collaborations/${myCollaboration.id}`}
+                      size="lg"
+                      className="w-full"
+                    >
+                      Ver mi colaboración
+                    </ButtonLink>
+                  ) : (
                   <ApplyButton
                     campaignId={campaign.id}
                     campaignTitle={campaign.title}
@@ -282,8 +297,11 @@ const campaign = {
                     closed={closed}
                     notCreator={Boolean(viewer) && viewer?.role !== "creator"}
                   />
+                  )}
                   <p className="mt-3 text-center text-xs leading-5 text-taupe">
-                    {myApplication
+                    {myCollaboration
+                      ? "Tu postulación fue aceptada: seguí desde la colaboración."
+                      : myApplication
                       ? "Te avisamos por notificación cuando la marca responda."
                       : closed
                         ? "Esta campaña ya no acepta aplicaciones."

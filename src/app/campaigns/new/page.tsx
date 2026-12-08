@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/navigation/back-link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { CampaignForm } from "@/components/campaigns/campaign-form";
@@ -25,7 +26,8 @@ export default async function NewCampaignPage() {
 
   return (
     <div className="mx-auto w-full max-w-2xl px-5 py-10 sm:px-8 sm:py-14">
-      <h1 className="text-2xl font-semibold tracking-tight text-ink">
+      <BackLink href="/profile" label="Volver al panel" />
+      <h1 className="mt-4 text-2xl font-semibold tracking-tight text-ink">
         Publicá una campaña
       </h1>
       <p className="mt-1 text-sm text-taupe">

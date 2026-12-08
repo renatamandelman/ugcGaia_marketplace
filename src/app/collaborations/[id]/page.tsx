@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/navigation/back-link";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -209,12 +210,7 @@ export default async function CollaborationDetailPage({
 
   return (
     <main className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
-      <Link
-        href="/collaborations"
-        className="text-sm font-medium text-taupe transition-colors hover:text-ink"
-      >
-        ← Volver a colaboraciones
-      </Link>
+      <BackLink href="/collaborations" label="Volver a colaboraciones" />
 
       <header className="mt-4 flex flex-col gap-4 border-b border-bone pb-6 sm:flex-row sm:items-start sm:justify-between">
         <div>

@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/navigation/back-link";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -69,7 +70,8 @@ export default async function SupportPage({
 
   return (
     <main className="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8 sm:py-14">
-      <div className="flex items-center gap-3">
+      <BackLink href="/dashboard" label="Volver al inicio" />
+      <div className="mt-4 flex items-center gap-3">
         <span className="flex size-11 items-center justify-center rounded-2xl bg-mint/40 text-brand">
           <LifeBuoyIcon width={22} height={22} />
         </span>

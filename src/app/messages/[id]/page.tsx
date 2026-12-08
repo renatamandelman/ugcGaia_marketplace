@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/navigation/back-link";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -56,7 +57,7 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
   const isBrand = conversation.brand_id === user.id;
   const otherId = isBrand ? conversation.creator_id : conversation.brand_id;
 
-  const [{ data: rawOther }, { data: rawCampaign }, { data: rawMessages }] =
+  const [{ data: rawOther }, { data: rawCampaign }, { data: rawMessages }, { data: collaboration }] =
     await Promise.all([
       supabase
         .from("profiles")
@@ -75,6 +76,13 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
         .select("*")
         .eq("conversation_id", id)
         .order("created_at", { ascending: true }),
+      conversation.application_id
+        ? supabase
+            .from("collaborations")
+            .select("id")
+            .eq("application_id", conversation.application_id)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
     ]);
 
   const other = rawOther as ProfileMini | null;
@@ -85,12 +93,7 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
     <main className="mx-auto flex w-full max-w-3xl flex-col px-5 py-8 sm:px-8 sm:py-12">
       <MarkConversationRead conversationId={conversation.id} />
 
-      <Link
-        href="/messages"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-taupe transition-colors hover:text-brand"
-      >
-        ← Volver a mensajes
-      </Link>
+      <BackLink href="/messages" label="Volver a mensajes" />
 
       <section className="mt-4 overflow-hidden rounded-2xl border border-bone bg-white">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-bone/60 bg-paper/50 px-5 py-4">
@@ -112,14 +115,24 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
               )}
             </div>
           </div>
+          <div className="flex flex-wrap gap-2">
+          {collaboration ? (
+            <Link
+              href={`/collaborations/${collaboration.id}`}
+              className="rounded-lg bg-brand/10 px-3 py-1.5 text-xs font-semibold text-brand transition-colors hover:bg-brand/20"
+            >
+              Ver colaboración
+            </Link>
+          ) : null}
           {isBrand ? (
             <Link
               href={`/profile/portfolio/${otherId}`}
               className="rounded-lg bg-paper px-3 py-1.5 text-xs font-semibold text-brand transition-colors hover:bg-paper-deep"
             >
-              Ver portfolio ↗
+              Ver portfolio
             </Link>
           ) : null}
+          </div>
         </header>
 
         <div className="flex max-h-[60vh] min-h-[280px] flex-col gap-3 overflow-y-auto px-5 py-5">
