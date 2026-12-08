@@ -64,18 +64,12 @@ liberación de pago**, y el cobro real en modo test (recarga + premium).
 > liberada. El dinero nunca se mueve fuera del escrow hasta la aprobación.”
 
 - Como creador: dashboard → “Tu wallet” → panel **Retirar saldo** → alias `gaia.creador` →
-  retirar una parte del saldo liberado. Queda **Pendiente**.
-- Mostrar “Cancelar”: el saldo vuelve y el movimiento pasa a **Cancelado**.
+  retirar una parte del saldo liberado. Queda **Acreditado** en el momento.
 
-> “El creador cobra en su wallet al aprobarse la entrega y lo retira desde acá.
-> El retiro está modelado con máquina de estados (`pending` → `paid` / `cancelled`)
-> y descuento atómico con `FOR UPDATE`. Está **simulado**: un payout real a un
-> banco requiere Stripe Connect con onboarding y KYC, que es la evolución natural
-> de este módulo.”
-
-⚠️ Si preguntan por qué queda **Pendiente**: el pago real del retiro lo hace
-un admin (transferencia manual) y lo marca en `/admin/withdrawals`; recién ahí
-pasa a **Acreditado** y le llega el mail de cobro al creador.
+> “El creador cobra en su wallet al aprobarse la entrega y retira cuando quiere,
+> sin que nadie lo apruebe. El descuento es atómico (`FOR UPDATE`). La
+> transferencia bancaria está **simulada**: en producción la haría un proveedor
+> de pagos.”
 
 ## 6. Premium (1 min)
 
@@ -90,8 +84,10 @@ pasa a **Acreditado** y le llega el mail de cobro al creador.
 
 - Como creador, en una colaboración en curso: **“Abrir una disputa”** con el
   motivo. El pago queda congelado (la marca ya no puede aprobar ni cancelar).
-- Como admin: `/admin/disputes` muestra el motivo, la última entrega y los
-  últimos mensajes del chat. Resolver “Liberar pago al creador”.
+- Como marca: en la misma colaboración, contar **su versión**.
+- Como admin: `/admin/disputes` muestra las dos versiones, la última entrega y
+  el chat. Elegir entre pago completo, devolución, **pago dividido** o que la
+  colaboración continúe; antes de confirmar se ve cuánto recibe cada parte.
 - A las dos partes les llega la notificación y el mail con la nota del admin.
 - `/admin/users`: suspender una cuenta con motivo; `/admin/campaigns`: ocultar
   una campaña del feed.

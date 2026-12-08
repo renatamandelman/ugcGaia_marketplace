@@ -2,10 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  cancelCollaboration,
-  reviewDeliverable,
-} from "@/app/collaborations/actions";
+import { reviewDeliverable } from "@/app/collaborations/actions";
 
 interface CollaborationReviewPanelProps {
   collaborationId: string;
@@ -13,7 +10,7 @@ interface CollaborationReviewPanelProps {
   isFinalVersion: boolean;
 }
 
-type Mode = "idle" | "changes" | "cancel";
+type Mode = "idle" | "changes";
 
 export function CollaborationReviewPanel({
   collaborationId,
@@ -23,10 +20,7 @@ export function CollaborationReviewPanel({
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("idle");
   const [feedback, setFeedback] = useState("");
-  const [cancelReason, setCancelReason] = useState("");
-  const [sending, setSending] = useState<"approve" | "changes" | "cancel" | null>(
-    null
-  );
+  const [sending, setSending] = useState<"approve" | "changes" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -85,32 +79,6 @@ export function CollaborationReviewPanel({
     router.refresh();
   }
 
-  async function cancel() {
-    if (
-      !window.confirm(
-        "¿Cancelar la colaboración? El pago retenido vuelve al saldo de la campaña."
-      )
-    ) {
-      return;
-    }
-
-    setSending("cancel");
-    setError(null);
-    const result = await cancelCollaboration(
-      collaborationId,
-      cancelReason.trim() || "Cancelada por la marca."
-    );
-    setSending(null);
-
-    if (result.error) {
-      setError(result.error);
-      return;
-    }
-
-    setSuccess(result.success ?? "Colaboración cancelada.");
-    router.refresh();
-  }
-
   if (success) {
     return (
       <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-sm font-medium text-emerald-700">
@@ -126,8 +94,8 @@ export function CollaborationReviewPanel({
       </h3>
       <p className="mt-1 text-sm text-taupe">
         {isFinalVersion
-          ? "Es la última versión disponible. Podés aprobarla o cancelar la colaboración."
-          : "Si pedís cambios, el creador puede subir una nueva versión."}
+          ? "Es la última versión disponible. Podés aprobarla o, si no cumple el brief, abrir una disputa."
+          : "Si pedís cambios, el creador puede subir una nueva versión. Si no se ponen de acuerdo, abrí una disputa."}
       </p>
 
       {error ? (
@@ -173,43 +141,6 @@ export function CollaborationReviewPanel({
             </button>
           </div>
         </div>
-      ) : mode === "cancel" ? (
-        <div className="mt-4">
-          <label
-            htmlFor="cancel-reason"
-            className="text-sm font-semibold text-ink"
-          >
-            Motivo de la cancelación (opcional)
-          </label>
-          <textarea
-            id="cancel-reason"
-            value={cancelReason}
-            onChange={(event) => setCancelReason(event.target.value)}
-            rows={3}
-            placeholder="Ej: la campaña se canceló internamente."
-            className="mt-1.5 w-full resize-y rounded-xl border border-bone bg-white px-3.5 py-2.5 text-sm text-ink outline-none transition-colors focus:border-brand"
-          />
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={cancel}
-              disabled={sending !== null}
-              className="inline-flex h-10 items-center justify-center rounded-xl bg-red-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-60"
-            >
-              {sending === "cancel" ? "Cancelando..." : "Confirmar cancelación"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("idle");
-                setError(null);
-              }}
-              className="inline-flex h-10 items-center justify-center rounded-xl bg-white px-4 text-sm font-medium text-taupe ring-1 ring-inset ring-bone transition-colors hover:text-ink"
-            >
-              Volver
-            </button>
-          </div>
-        </div>
       ) : (
         <div className="mt-4 flex flex-wrap gap-2">
           <button
@@ -231,13 +162,6 @@ export function CollaborationReviewPanel({
               Pedir cambios
             </button>
           ) : null}
-          <button
-            type="button"
-            onClick={() => setMode("cancel")}
-            className="inline-flex h-10 items-center justify-center rounded-xl px-4 text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
-          >
-            Cancelar colaboración
-          </button>
         </div>
       )}
     </div>

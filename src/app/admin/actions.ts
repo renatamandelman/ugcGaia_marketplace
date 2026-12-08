@@ -3,6 +3,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin";
+import { resolutionLabel } from "@/lib/disputes";
+import type { DisputeResolution } from "@/lib/db-types";
 import { dispatchPendingEmails, queueEmailDispatch } from "@/lib/email/dispatch";
 
 /**
@@ -137,8 +139,8 @@ export async function resolveDispute(formData: FormData): Promise<void> {
   const resolution = field(formData, "resolution");
   const note = field(formData, "note");
 
-  if (resolution !== "release" && resolution !== "refund") {
-    back("/admin/disputes", { error: "Elegí liberar o devolver el pago." });
+  if (!(resolution in resolutionLabel)) {
+    back("/admin/disputes", { error: "Elegí qué pasa con el pago." });
   }
 
   const { error } = await admin.rpc("admin_resolve_dispute", {
@@ -146,6 +148,9 @@ export async function resolveDispute(formData: FormData): Promise<void> {
     p_resolution: resolution,
     p_note: note,
     p_admin_id: user.id,
+    // La base valida que la parte del creador sea menor al total retenido.
+    p_creator_gross:
+      resolution === "split" ? Number(field(formData, "creatorGross").replace(",", ".")) || null : null,
   });
 
   if (error) back("/admin/disputes", { error: error.message });
@@ -154,38 +159,8 @@ export async function resolveDispute(formData: FormData): Promise<void> {
   revalidatePath("/admin", "layout");
   revalidatePath("/collaborations", "layout");
   back("/admin/disputes", {
-    ok:
-      resolution === "release"
-        ? "Disputa resuelta: se liberó el pago al creador."
-        : "Disputa resuelta: el pago volvió a la cuenta de la campaña.",
+    ok: `Disputa resuelta: ${resolutionLabel[resolution as DisputeResolution].toLowerCase()}. Ya les avisamos a las dos partes.`,
   });
-}
-
-// ---------- Retiros ----------
-
-/**
- * Marca un retiro como pagado. Es el paso manual que haría un payout real:
- * el admin transfiere al CBU/alias y lo registra acá (dispara el mail de cobro).
- */
-export async function markWithdrawalPaid(formData: FormData): Promise<void> {
-  const { admin } = await requireAdmin();
-  const withdrawalId = field(formData, "withdrawalId");
-
-  const { data, error } = await admin
-    .from("withdrawals")
-    .update({ status: "paid", settled_at: new Date().toISOString() })
-    .eq("id", withdrawalId)
-    .eq("status", "pending")
-    .select("id");
-
-  if (error) back("/admin/withdrawals", { error: error.message });
-  if (!data || data.length === 0) {
-    back("/admin/withdrawals", { error: "El retiro ya no está pendiente." });
-  }
-
-  queueEmailDispatch();
-  revalidatePath("/admin", "layout");
-  back("/admin/withdrawals", { ok: "Retiro marcado como pagado. Le avisamos al creador." });
 }
 
 // ---------- Mails ----------

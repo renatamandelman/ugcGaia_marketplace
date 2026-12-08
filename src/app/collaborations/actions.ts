@@ -133,3 +133,28 @@ export async function openDispute(
       "Abrimos la disputa. El pago queda congelado y el equipo de Gaia te va a contactar.",
   };
 }
+
+/** La otra parte cuenta su versión antes de que el admin resuelva. */
+export async function respondDispute(
+  collaborationId: string,
+  disputeId: string,
+  response: string
+): Promise<CollaborationActionState> {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { error: "No autorizado" };
+
+  const { error } = await supabase.rpc("respond_dispute", {
+    p_dispute_id: disputeId,
+    p_response: response,
+  });
+
+  if (error) return { error: error.message };
+
+  revalidateCollaboration(collaborationId);
+  return { success: "Enviamos tu versión al equipo de Gaia." };
+}

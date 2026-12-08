@@ -116,28 +116,26 @@ Saldo que sobra       → 'transfer_out/in' a otra campaña, o
 
 Creador pide retiro                   Retiro (simulado)
 ───────────────────►   wallets.balance -= monto
-                       withdrawals.status = 'pending'
+                       withdrawals.status = 'paid' (automático)
                        wallet_transactions.kind = 'withdrawal'
 ```
 
-El retiro es **simulado a propósito**: mueve el saldo y registra una solicitud
-pendiente con CBU/alias, pero no transfiere dinero real. Un payout de verdad
-necesita **Stripe Connect** (cuentas Express + onboarding + KYC) y transferencias
-desde el balance de la plataforma. Modelamos la máquina de estados
-(`pending` → `paid` / `cancelled`) para que el flujo quede completo y auditable:
-cancelar un retiro pendiente devuelve el saldo como `refund`.
+El retiro es **automático y simulado**: descuenta el saldo y queda acreditado en
+el momento, sin que intervenga un admin, pero no transfiere dinero real. En
+producción, `request_withdrawal` dependería de la respuesta de un proveedor de
+transferencias.
 
-**El paso a `paid` lo hace un admin a mano** desde `/admin/withdrawals`,
-después de transferir al CBU/alias desde la cuenta de Gaia. Al marcarlo, el
-creador recibe el aviso de cobro por notificación y mail. Automatizarlo es
-el siguiente paso (worker de payout contra Stripe Connect).
+**Disputas:** la marca o el creador abren una y el pago queda congelado. La otra
+parte cuenta su versión y un admin elige: pago completo al creador (`release`),
+devolución a la campaña (`refund`), pago dividido (`split`) o seguir trabajando
+con el pago retenido (`continue`).
 
 **Garantías de seguridad:**
 
 - Los RPC que mueven plata (`process_campaign_funding`, `card_refund_*`, `activate_premium`, `renew_premium`, `deactivate_premium`, `admin_resolve_dispute`) están revocados de `PUBLIC`, `anon` y `authenticated`: **solo los puede ejecutar `service_role`**, o sea el servidor.
 - Todo movimiento de una campaña pasa por `campaign_entry`, que bloquea la cuenta con `FOR UPDATE` y rechaza cualquier saldo negativo (`check (available >= 0)`).
 - `plan`, `premium_until`, `role` y la suspensión **no se pueden editar desde el navegador** aunque la policy de `profiles` deje actualizar el propio perfil: un trigger (`protect_profile_columns`) las restaura si el que escribe es `authenticated`.
-- `request_withdrawal` y `cancel_withdrawal` sí los llama el usuario, pero usan `auth.uid()` adentro con `security definer`, y están revocados de `PUBLIC` y `anon`: **un visitante sin sesión recibe `permission denied`**. El descuento se hace con `SELECT ... FOR UPDATE`, así que dos submits simultáneos no pueden dejar el saldo en negativo.
+- `request_withdrawal` sí la llama el usuario, pero usa `auth.uid()` adentro con `security definer`, y está revocada de `PUBLIC` y `anon`: **un visitante sin sesión recibe `permission denied`**. El descuento se hace con `SELECT ... FOR UPDATE`, así que dos submits simultáneos no pueden dejar el saldo en negativo.
 - Son **idempotentes** por `stripe_session_id`: si Stripe reintenta el webhook, no se acredita dos veces.
 - El webhook valida la firma con `STRIPE_WEBHOOK_SECRET` y corre en runtime Node.
 - RLS activo en todas las tablas: cada usuario ve solo sus datos.

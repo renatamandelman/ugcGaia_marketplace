@@ -11,9 +11,8 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const { admin } = await requireAdmin();
 
   // Pendientes que el admin tiene que atender (badges de las pestañas).
-  const [disputes, withdrawals, failedEmails, support] = await Promise.all([
+  const [disputes, failedEmails, support] = await Promise.all([
     admin.from("disputes").select("id", { count: "exact", head: true }).eq("status", "open"),
-    admin.from("withdrawals").select("id", { count: "exact", head: true }).eq("status", "pending"),
     admin.from("notifications").select("id", { count: "exact", head: true }).eq("email_status", "failed"),
     admin.from("support_tickets").select("id", { count: "exact", head: true }).eq("admin_unread", true),
   ]);
@@ -34,7 +33,6 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         badges={{
           "/admin/support": support.count ?? 0,
           "/admin/disputes": disputes.count ?? 0,
-          "/admin/withdrawals": withdrawals.count ?? 0,
           "/admin/emails": failedEmails.count ?? 0,
         }}
       />

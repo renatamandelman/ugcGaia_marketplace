@@ -61,6 +61,8 @@ const FILES = [
   { file: "support.sql", label: "Soporte: tickets usuario ↔ admin" },
   { file: "campaign-brief-files.sql", label: "Link y PDF opcionales en el brief" },
   { file: "accept-amount.sql", label: "Monto elegido al aceptar (rango del brief)" },
+  { file: "disputes-payouts.sql", label: "Retiros automáticos + disputas mejoradas" },
+  { file: "cancel-protection.sql", label: "No cancelar si el creador ya entregó" },
 ];
 
 // Códigos de error de Postgres que significan "ya existe" → no es fatal

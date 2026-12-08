@@ -1,13 +1,11 @@
-import { flashFrom, requireAdmin } from "@/lib/admin";
-import { markWithdrawalPaid } from "@/app/admin/actions";
-import { AdminFlash } from "@/components/admin/flash";
+import { requireAdmin } from "@/lib/admin";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/components/ui/utils";
 import type { WithdrawalStatus } from "@/lib/db-types";
 
 const statusLabel: Record<WithdrawalStatus, string> = {
   pending: "Pendiente",
-  paid: "Pagado",
+  paid: "Acreditado",
   cancelled: "Cancelado",
 };
 
@@ -21,33 +19,22 @@ function formatDateTime(iso: string): string {
   });
 }
 
-export default async function AdminWithdrawalsPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const params = await searchParams;
+export default async function AdminWithdrawalsPage() {
   const { admin } = await requireAdmin();
 
   const { data: rows } = await admin
     .from("withdrawals")
     .select("id, amount, method, destination, status, created_at, settled_at, creator:profiles(id, full_name)")
-    .order("status", { ascending: false })
-    .order("created_at", { ascending: true })
+    .order("created_at", { ascending: false })
     .limit(100);
 
-  const withdrawals = (rows ?? []).sort((a, b) =>
-    a.status === b.status ? 0 : a.status === "pending" ? -1 : b.status === "pending" ? 1 : 0
-  );
+  const withdrawals = rows ?? [];
 
   return (
     <div>
-      <AdminFlash {...flashFrom(params)} />
-
       <p className="mb-4 rounded-2xl bg-paper-deep p-4 text-xs leading-5 text-taupe">
-        Los retiros todavía se pagan a mano: transferí el monto al CBU/alias del
-        creador desde la cuenta de Gaia y después marcalo como pagado. Al
-        marcarlo, el creador recibe el aviso de cobro por notificación y mail.
+        Historial de retiros. Se acreditan solos cuando el creador los pide: no
+        hay nada que aprobar. La transferencia bancaria es simulada.
       </p>
 
       {withdrawals.length === 0 ? (
@@ -64,7 +51,6 @@ export default async function AdminWithdrawalsPage({
                 <th className="px-4 py-3 text-right font-semibold">Monto</th>
                 <th className="px-4 py-3 font-semibold">Pedido</th>
                 <th className="px-4 py-3 font-semibold">Estado</th>
-                <th className="px-4 py-3" />
               </tr>
             </thead>
             <tbody className="divide-y divide-bone/60">
@@ -95,21 +81,6 @@ export default async function AdminWithdrawalsPage({
                       >
                         {statusLabel[status]}
                       </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {status === "pending" ? (
-                        <form action={markWithdrawalPaid}>
-                          <input type="hidden" name="withdrawalId" value={row.id} />
-                          <button
-                            type="submit"
-                            className="whitespace-nowrap rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-hover"
-                          >
-                            Marcar pagado
-                          </button>
-                        </form>
-                      ) : row.settled_at ? (
-                        <span className="text-xs text-taupe">{formatDateTime(row.settled_at)}</span>
-                      ) : null}
                     </td>
                   </tr>
                 );

@@ -278,7 +278,7 @@ export interface CampaignTransactionRow {
 }
 
 export type DisputeStatus = "open" | "resolved";
-export type DisputeResolution = "release" | "refund";
+export type DisputeResolution = "release" | "refund" | "split" | "continue";
 
 export interface DisputeRow {
   id: string;
@@ -287,6 +287,13 @@ export interface DisputeRow {
   reason: string;
   status: DisputeStatus;
   resolution: DisputeResolution | null;
+  /** Versión de la otra parte (quien no abrió la disputa). */
+  response: string | null;
+  responded_by: string | null;
+  responded_at: string | null;
+  /** Monto en discusión al resolver y parte asignada al creador (antes de comisión). */
+  original_amount: number | null;
+  creator_gross: number | null;
   admin_note: string | null;
   resolved_by: string | null;
   created_at: string;

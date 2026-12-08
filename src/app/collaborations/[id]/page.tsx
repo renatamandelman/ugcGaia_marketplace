@@ -23,6 +23,7 @@ import { CollaborationTimeline } from "@/components/collaborations/collaboration
 import { buildCollaborationTimeline } from "@/lib/collaboration-timeline";
 import { cn } from "@/components/ui/utils";
 import { DisputePanel } from "@/components/collaborations/dispute-panel";
+import { disputeOutcome } from "@/lib/disputes";
 import { LifeBuoyIcon } from "@/components/ui/icons";
 import type { DeliverableRow, DeliverableStatus, DisputeRow } from "@/lib/db-types";
 
@@ -165,6 +166,9 @@ export default async function CollaborationDetailPage({
   ]);
   const disputes = (disputeRows ?? []) as DisputeRow[];
   const disputeOpen = disputes.some((dispute) => dispute.status === "open");
+  const closingDispute = disputes.find(
+    (dispute) => dispute.status === "resolved" && dispute.resolution !== "continue"
+  );
   const isClosed =
     collaboration.status === "approved" || collaboration.status === "cancelled";
 
@@ -194,8 +198,10 @@ export default async function CollaborationDetailPage({
     collaboration.brief_snapshot.title ||
     "Colaboración";
   const deliverablesList = briefDeliverableLines(collaboration);
-  const timeline = buildCollaborationTimeline(collaboration);
-  const canCancel = isBrand && !isClosed && !disputeOpen;
+  const timeline = buildCollaborationTimeline(collaboration, disputes);
+  // Si el creador ya entregó, la marca no puede cancelar y recuperar la plata.
+  const canCancel =
+    isBrand && !isClosed && !disputeOpen && collaboration.deliverables.length === 0;
   const canOpenDispute =
     !isClosed && collaboration.payment_status === "held" && !disputeOpen;
 
@@ -383,7 +389,7 @@ export default async function CollaborationDetailPage({
                 <div className="rounded-2xl border border-bone bg-white p-5 text-sm text-taupe">
                   {latest?.status === "submitted"
                     ? "Tu entrega está en revisión. Cuando la marca responda vas a recibir una notificación."
-                    : `Usaste las ${MAX_VERSIONS} versiones disponibles. La marca tiene que aprobar o cancelar la colaboración.`}
+                    : `Usaste las ${MAX_VERSIONS} versiones disponibles. La marca tiene que aprobar la entrega o abrir una disputa.`}
                 </div>
               ) : null}
 
@@ -393,9 +399,9 @@ export default async function CollaborationDetailPage({
                     Colaboración cerrada
                   </p>
                   <p className="mt-1 text-sm text-emerald-700">
-                    La marca aprobó la entrega y el pago de{" "}
-                    {formatBudget(collaboration.creator_amount)} fue liberado al
-                    creador.
+                    {closingDispute
+                      ? `La resolvió el equipo de Gaia. ${disputeOutcome(closingDispute)}`
+                      : `La marca aprobó la entrega y el pago de ${formatBudget(collaboration.creator_amount)} fue liberado al creador.`}
                   </p>
                 </div>
               ) : null}
@@ -406,7 +412,9 @@ export default async function CollaborationDetailPage({
                     Colaboración cancelada
                   </p>
                   <p className="mt-1 text-sm text-taupe">
-                    El pago retenido volvió a la cuenta de la campaña.
+                    {closingDispute
+                      ? `La resolvió el equipo de Gaia. ${disputeOutcome(closingDispute)}`
+                      : "El pago retenido volvió a la cuenta de la campaña."}
                   </p>
                 </div>
               ) : null}
@@ -494,7 +502,7 @@ export default async function CollaborationDetailPage({
             <section className="rounded-2xl border border-bone bg-white p-5 shadow-sm">
               <h2 className="text-sm font-semibold text-ink">Zona sensible</h2>
               <p className="mt-1 text-xs leading-5 text-taupe">
-                Si cancelás, el pago retenido vuelve al saldo disponible de la
+                Podés cancelar porque todavía no hay entregas. El pago retenido vuelve al saldo disponible de la
                 campaña y el creador recibe una notificación.
               </p>
               <div className="mt-3">

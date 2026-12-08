@@ -124,7 +124,7 @@ export function WithdrawForm({ balance }: { balance: number }) {
         disabled={pending || belowMinimum}
         className={buttonClasses("secondary", "lg", "w-full")}
       >
-        {pending ? "Registrando pedido…" : "Solicitar retiro"}
+        {pending ? "Retirando…" : "Retirar ahora"}
       </button>
 
     </form>

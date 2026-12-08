@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { BrandPayments } from "@/components/wallet/brand-payments";
 import { WithdrawForm } from "@/components/wallet/withdraw-form";
-import { cancelWithdrawal } from "@/app/wallet/actions";
 import { ButtonLink } from "@/components/ui/button";
 import { PremiumBadge } from "@/components/ui/premium-badge";
 import { cn } from "@/components/ui/utils";
@@ -30,7 +29,7 @@ const kindLabel: Record<WalletTransactionKind, string> = {
   release: "Pago liberado",
   refund: "Devolución",
   premium: "Suscripción Premium",
-  withdrawal: "Retiro solicitado",
+  withdrawal: "Retiro a tu cuenta",
   campaign_transfer: "Pasado a una campaña",
 };
 
@@ -81,8 +80,6 @@ export default async function WalletPage({
   const sessionId =
     typeof params.session_id === "string" ? params.session_id : null;
   const canceled = params.canceled === "1";
-  const withdrawError =
-    typeof params.withdrawError === "string" ? params.withdrawError : null;
 
   // Fallback del webhook: si volvemos de Stripe y el webhook no llegó
   // (típico en local), acreditamos acá de forma idempotente.
@@ -193,12 +190,6 @@ export default async function WalletPage({
         </div>
       ) : null}
 
-      {withdrawError ? (
-        <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3.5 text-sm font-medium text-red-700">
-          No pudimos procesar el retiro: {withdrawError}
-        </div>
-      ) : null}
-
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_360px]">
         {/* Saldo + movimientos */}
         <section className="order-2 lg:order-1">
@@ -297,21 +288,6 @@ export default async function WalletPage({
                         >
                           {withdrawalStatusLabel[withdrawal.status]}
                         </span>
-                        {withdrawal.status === "pending" ? (
-                          <form action={cancelWithdrawal}>
-                            <input
-                              type="hidden"
-                              name="id"
-                              value={withdrawal.id}
-                            />
-                            <button
-                              type="submit"
-                              className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-taupe underline-offset-2 transition-colors hover:text-ink hover:underline"
-                            >
-                              Cancelar
-                            </button>
-                          </form>
-                        ) : null}
                       </div>
                     </li>
                   ))}
@@ -319,9 +295,8 @@ export default async function WalletPage({
               )}
 
               <p className="mt-2.5 text-[11px] leading-4 text-taupe">
-                El retiro queda <strong>Pendiente</strong> hasta que el equipo de
-                Gaia hace la transferencia. Cuando pasa a “Acreditado” te avisamos
-                por notificación y por mail.
+                Los retiros se acreditan en el momento. Esta es una versión de
+                prueba: la transferencia es simulada y no mueve dinero real.
               </p>
             </div>
           ) : null}

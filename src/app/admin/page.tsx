@@ -16,7 +16,6 @@ export default async function AdminOverviewPage() {
     { data: collaborations },
     { data: accounts },
     { data: payments },
-    { data: withdrawals },
     { count: openDisputes },
     { data: emailRows },
     { count: supportPending },
@@ -26,7 +25,6 @@ export default async function AdminOverviewPage() {
     admin.from("collaborations").select("status, payment_status, amount, commission_amount"),
     admin.from("campaign_accounts").select("available, held"),
     admin.from("payments").select("kind, amount, refunded_amount").eq("status", "paid"),
-    admin.from("withdrawals").select("status, amount"),
     admin.from("disputes").select("id", { count: "exact", head: true }).eq("status", "open"),
     admin
       .from("notifications")
@@ -68,14 +66,13 @@ export default async function AdminOverviewPage() {
     (p) => Number(p.amount)
   );
 
-  const pendingWithdrawals = (withdrawals ?? []).filter((w) => w.status === "pending");
   const emailsSent = (emailRows ?? []).filter((n) => n.email_status === "sent").length;
   const emailsFailed = (emailRows ?? []).filter((n) => n.email_status === "failed").length;
 
   return (
     <div className="space-y-8">
-      {(openDisputes ?? 0) > 0 || pendingWithdrawals.length > 0 || (supportPending ?? 0) > 0 ? (
-        <section className="grid gap-3 sm:grid-cols-3">
+      {(openDisputes ?? 0) > 0 || (supportPending ?? 0) > 0 ? (
+        <section className="grid gap-3 sm:grid-cols-2">
           {(supportPending ?? 0) > 0 ? (
             <Link
               href="/admin/support"
@@ -92,15 +89,6 @@ export default async function AdminOverviewPage() {
             >
               <strong>{openDisputes} disputa{openDisputes === 1 ? "" : "s"} abierta{openDisputes === 1 ? "" : "s"}</strong>{" "}
               con pagos congelados. Resolver →
-            </Link>
-          ) : null}
-          {pendingWithdrawals.length > 0 ? (
-            <Link
-              href="/admin/withdrawals"
-              className="rounded-2xl border border-bone bg-white p-4 text-sm text-ink transition-colors hover:bg-paper"
-            >
-              <strong>{pendingWithdrawals.length} retiro{pendingWithdrawals.length === 1 ? "" : "s"} pendiente{pendingWithdrawals.length === 1 ? "" : "s"}</strong>{" "}
-              por {formatMoney(sum(pendingWithdrawals, (w) => Number(w.amount)))}. Pagar →
             </Link>
           ) : null}
         </section>

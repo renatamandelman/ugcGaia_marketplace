@@ -33,7 +33,7 @@ const kindLabel: Record<WalletTransactionKind, string> = {
   release: "Pago liberado",
   refund: "Devolución",
   premium: "Suscripción Premium",
-  withdrawal: "Retiro solicitado",
+  withdrawal: "Retiro a tu cuenta",
   campaign_transfer: "Pasado a una campaña",
 };
 

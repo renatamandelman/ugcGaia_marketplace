@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { flashFrom, requireAdmin } from "@/lib/admin";
-import { resolveDispute } from "@/app/admin/actions";
 import { AdminFlash } from "@/components/admin/flash";
+import { DisputeResolutionForm } from "@/components/admin/dispute-resolution-form";
+import { disputeOutcome, resolutionLabel } from "@/lib/disputes";
 import { formatMoney } from "@/lib/format";
 import type { DisputeRow } from "@/lib/db-types";
 
@@ -139,7 +140,11 @@ export default async function AdminDisputesPage({
                         : "rounded-full bg-paper-deep px-2.5 py-0.5 text-[11px] font-bold text-taupe"
                     }
                   >
-                    {open ? "Abierta" : dispute.resolution === "release" ? "Resuelta: pago liberado" : "Resuelta: pago devuelto"}
+                    {open
+                      ? dispute.response
+                        ? "Abierta · respondieron las dos partes"
+                        : "Abierta · falta la otra versión"
+                      : `Resuelta · ${dispute.resolution ? resolutionLabel[dispute.resolution] : ""}`}
                   </span>
                   <h2 className="mt-2 text-base font-semibold text-ink">
                     {campaign?.title ?? "Colaboración"}
@@ -151,9 +156,8 @@ export default async function AdminDisputesPage({
                 </div>
                 <div className="text-right">
                   <p className="text-xs uppercase tracking-wide text-taupe">En juego</p>
-                  <p className="text-xl font-bold text-ink">{formatMoney(Number(collab?.amount ?? 0))}</p>
-                  <p className="text-xs text-taupe">
-                    {formatMoney(Number(collab?.creator_amount ?? 0))} neto creador
+                  <p className="text-xl font-bold text-ink">
+                    {formatMoney(Number(dispute.original_amount ?? collab?.amount ?? 0))}
                   </p>
                 </div>
               </div>
@@ -161,8 +165,21 @@ export default async function AdminDisputesPage({
               <div className="mt-4 grid gap-4 lg:grid-cols-2">
                 <div className="space-y-3">
                   <div className="rounded-xl bg-paper p-3 text-sm">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-taupe">Motivo</p>
+                    <p className="text-xs font-semibold text-taupe">Versión de {nameOf(dispute.opened_by)}</p>
                     <p className="mt-1 whitespace-pre-line text-ink">{dispute.reason}</p>
+                  </div>
+                  <div className="rounded-xl bg-paper p-3 text-sm">
+                    <p className="text-xs font-semibold text-taupe">
+                      Versión de{" "}
+                      {nameOf((dispute.opened_by === brand?.id ? creator?.id : brand?.id) ?? "")}
+                    </p>
+                    {dispute.response ? (
+                      <p className="mt-1 whitespace-pre-line text-ink">{dispute.response}</p>
+                    ) : (
+                      <p className="mt-1 text-taupe">
+                        {open ? "Todavía no respondió. Podés esperar o resolver igual." : "No respondió."}
+                      </p>
+                    )}
                   </div>
                   <div className="rounded-xl bg-paper p-3 text-sm">
                     <p className="text-xs font-semibold uppercase tracking-wide text-taupe">
@@ -227,6 +244,7 @@ export default async function AdminDisputesPage({
                 ) : (
                   <div className="rounded-xl bg-paper p-3 text-sm">
                     <p className="text-xs font-semibold uppercase tracking-wide text-taupe">Resolución</p>
+                    <p className="mt-1 font-medium text-ink">{disputeOutcome(dispute)}</p>
                     <p className="mt-1 text-ink">{dispute.admin_note}</p>
                     {dispute.resolved_at ? (
                       <p className="mt-1 text-xs text-taupe">{formatDateTime(dispute.resolved_at)}</p>
@@ -236,39 +254,10 @@ export default async function AdminDisputesPage({
               </div>
 
               {open ? (
-                <form action={resolveDispute} className="mt-4 space-y-2 border-t border-bone pt-4">
-                  <input type="hidden" name="disputeId" value={dispute.id} />
-                  <label className="block text-xs font-semibold text-taupe" htmlFor={`note-${dispute.id}`}>
-                    Nota para las dos partes (se les manda por notificación y mail)
-                  </label>
-                  <textarea
-                    id={`note-${dispute.id}`}
-                    name="note"
-                    required
-                    minLength={5}
-                    rows={2}
-                    className="w-full rounded-xl border border-bone px-3.5 py-2.5 text-sm outline-none focus:border-brand"
-                    placeholder="Ej: la entrega cumple el brief; se libera el pago."
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="submit"
-                      name="resolution"
-                      value="release"
-                      className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover"
-                    >
-                      Liberar pago al creador
-                    </button>
-                    <button
-                      type="submit"
-                      name="resolution"
-                      value="refund"
-                      className="rounded-xl bg-paper-deep px-4 py-2 text-sm font-semibold text-ink hover:bg-bone"
-                    >
-                      Devolver a la campaña
-                    </button>
-                  </div>
-                </form>
+                <DisputeResolutionForm
+                  disputeId={dispute.id}
+                  amount={Number(collab?.amount ?? 0)}
+                />
               ) : null}
             </li>
           );

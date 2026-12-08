@@ -12,7 +12,8 @@ export interface WithdrawalState {
 }
 
 /**
- * Solicita un retiro del saldo del creador (simulado).
+ * Retira saldo del creador. Se acredita en el momento, sin intervención de
+ * un admin; la transferencia bancaria es simulada.
  *
  * El descuento y la validación de saldo viven en el RPC
  * `request_withdrawal` (security definer, con FOR UPDATE): acá solo
@@ -74,27 +75,6 @@ export async function requestWithdrawal(
   revalidatePath("/wallet");
 
   return {
-    ok: `Pedido de retiro por USD ${amount.toFixed(2)} registrado. Queda pendiente de acreditación.`,
+    ok: `Listo: retiraste USD ${amount.toFixed(2)}. El retiro figura como acreditado (transferencia simulada).`,
   };
-}
-
-/** Cancela un retiro pendiente y devuelve el saldo al wallet. */
-export async function cancelWithdrawal(formData: FormData): Promise<void> {
-  const id = String(formData.get("id") ?? "");
-  if (!id) return;
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) redirect("/login");
-
-  const { error } = await supabase.rpc("cancel_withdrawal", { p_id: id });
-
-  if (error) {
-    redirect(`/wallet?withdrawError=${encodeURIComponent(error.message)}`);
-  }
-
-  revalidatePath("/wallet");
 }

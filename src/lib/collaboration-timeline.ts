@@ -1,5 +1,7 @@
 import { formatBudget } from "@/lib/format";
 import type { CollaborationListItem } from "@/lib/collaborations";
+import { disputeOutcome } from "@/lib/disputes";
+import type { DisputeRow } from "@/lib/db-types";
 
 export type TimelineStepState = "done" | "current" | "pending";
 
@@ -28,8 +30,13 @@ export interface TimelineStep {
  * - in_progress              → no timestamp column → no date shown
  */
 export function buildCollaborationTimeline(
-  collaboration: CollaborationListItem
+  collaboration: CollaborationListItem,
+  disputes: DisputeRow[] = []
 ): TimelineStep[] {
+  // Una disputa que movió la plata cierra la colaboración en lugar de la marca.
+  const closedBy = disputes.find(
+    (dispute) => dispute.status === "resolved" && dispute.resolution !== "continue"
+  );
   const versions = [...collaboration.deliverables].sort(
     (a, b) => a.version - b.version
   );
@@ -47,13 +54,15 @@ export function buildCollaborationTimeline(
 
   steps.push({
     title: "Pago retenido en custodia",
-    description: `${formatBudget(collaboration.amount)} bloqueados hasta la aprobación.`,
+    description: `${formatBudget(Number(closedBy?.original_amount ?? collaboration.amount))} bloqueados hasta la aprobación.`,
     date: collaboration.created_at,
     state: "done",
     actor: brandName,
   });
 
   if (collaboration.status === "cancelled") {
+    pushDisputeSteps(steps, disputes);
+    if (closedBy) return steps;
     steps.push({
       title: "Colaboración cancelada",
       description: "La marca canceló la colaboración.",
@@ -125,7 +134,7 @@ export function buildCollaborationTimeline(
           actor: creatorName,
         });
       }
-    } else {
+    } else if (collaboration.status !== "approved") {
       reviewPending = true;
       steps.push({
         title: `En revisión (v${deliverable.version})`,
@@ -136,6 +145,9 @@ export function buildCollaborationTimeline(
       });
     }
   });
+
+  pushDisputeSteps(steps, disputes);
+  if (closedBy) return steps;
 
   if (collaboration.status === "approved") {
     const approvedDate =
@@ -163,6 +175,28 @@ export function buildCollaborationTimeline(
 
   pushPendingTail(steps, reviewPending);
   return steps;
+}
+
+function pushDisputeSteps(steps: TimelineStep[], disputes: DisputeRow[]) {
+  [...disputes]
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    .forEach((dispute) => {
+      steps.push({
+        title: "Disputa abierta",
+        description: "El pago quedó congelado.",
+        date: dispute.created_at,
+        state: dispute.status === "open" ? "current" : "done",
+      });
+      if (dispute.status === "resolved") {
+        steps.push({
+          title: "Disputa resuelta",
+          description: disputeOutcome(dispute),
+          date: dispute.resolved_at,
+          state: "done",
+          actor: "Equipo de Gaia",
+        });
+      }
+    });
 }
 
 /** Future milestones shown as pending when nothing has happened yet. */
